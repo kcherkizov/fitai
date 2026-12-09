@@ -1,0 +1,402 @@
+ 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101210">
+<title>FitAI PRO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
+h1{font-size:30px;margin:10px 0}
+h2{font-size:22px}
+h3{margin:0 0 15px}
+.accent{color:#b5f542}
+.muted{color:#919991;font-size:13px}
+.card{background:#1c211c;border:1px solid #303830;border-radius:22px;padding:18px;margin:14px 0}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1;min-width:0}
+button,input,select{font:inherit;border-radius:13px;padding:13px;border:0}
+button{background:#b5f542;color:#101210;font-weight:700;cursor:pointer}
+button.secondary{background:#303830;color:white}
+input,select{background:#292f29;color:white;width:100%;margin:6px 0;border:1px solid #3a443a;font-size:16px}
+label{font-size:13px;color:#b1bab1;display:block;margin-top:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#181c18;border-top:1px solid #303830;display:flex;padding:12px 3px calc(12px + env(safe-area-inset-bottom));z-index:10}
+nav button{background:none;color:#929b92;font-size:11px;padding:5px 2px;flex:1}
+nav button.active{color:#b5f542}
+nav span{display:block;font-size:23px;margin-bottom:5px}
+.page{display:none}
+.page.active{display:block}
+.ring{width:180px;height:180px;border-radius:50%;display:grid;place-items:center;margin:20px auto}
+.ring-inner{width:155px;height:155px;background:#1c211c;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.big{font-size:36px;font-weight:800}
+.bar{height:7px;background:#343c34;border-radius:20px;overflow:hidden;margin:8px 0 14px}
+.bar div{height:100%;border-radius:20px}
+.stat{display:flex;justify-content:space-between;font-size:14px}
+.item{padding:14px 0;border-bottom:1px solid #303830;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.item small{color:#929b92;display:block;margin-top:5px}
+.del{background:#392525;color:#ff8585;padding:8px 12px}
+.full{width:100%;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+<div class="muted">ТВОЙ ПЕРСОНАЛЬНЫЙ ФИТНЕС</div>
+<h1>FitAI <span class="accent">PRO</span></h1>
+<input type="date" id="day">
+</header>
+
+<section id="home" class="page active">
+<div class="card">
+<h3>Энергия за день</h3>
+<div class="ring" id="ring">
+<div class="ring-inner">
+<div class="big" id="cal">0</div>
+<div class="muted" id="goal"></div>
+</div>
+</div>
+<div id="macros"></div>
+</div>
+<div class="row">
+<button onclick="show('food')">＋ Еда</button>
+<button onclick="show('gym')">＋ Тренировка</button>
+</div>
+<div class="card">
+<h3>💧 Водный баланс</h3>
+<div class="big" id="water">0 мл</div>
+<div class="bar"><div id="waterbar" style="background:#60a5fa"></div></div>
+<div class="row">
+<button onclick="addWater(250)">+250 мл</button>
+<button onclick="addWater(500)">+500 мл</button>
+<button class="secondary" onclick="addWater(-250)">−250</button>
+</div>
+</div>
+<div class="card">
+<h3>Сегодня</h3>
+<div id="today"></div>
+</div>
+</section>
+
+<section id="food" class="page">
+<h2>Питание</h2>
+<div class="card">
+<h3>Добавить продукт</h3>
+<form id="foodForm">
+<label>Приём пищи</label>
+<select name="meal">
+<option>Завтрак</option>
+<option>Обед</option>
+<option>Ужин</option>
+<option>Перекус</option>
+</select>
+<label>Название продукта</label>
+<input name="name" required placeholder="Например, куриная грудка">
+<label>Вес порции, г</label>
+<input name="grams" type="number" min="1" step="any" required value="100">
+<p class="muted">Пищевая ценность на 100 г</p>
+<label>Калории</label>
+<input name="k" type="number" min="0" step="any" required>
+<div class="row">
+<div><label>Белки</label><input name="p" type="number" min="0" step="any" required></div>
+<div><label>Жиры</label><input name="f" type="number" min="0" step="any" required></div>
+<div><label>Углеводы</label><input name="c" type="number" min="0" step="any" required></div>
+</div>
+<button class="full">Сохранить продукт</button>
+</form>
+</div>
+<div class="card">
+<h3>Дневник питания</h3>
+<div id="foodList"></div>
+</div>
+</section>
+
+<section id="gym" class="page">
+<h2>Тренировки</h2>
+<div class="card">
+<h3>Записать упражнение</h3>
+<form id="gymForm">
+<label>Упражнение</label>
+<input name="name" required placeholder="Жим лёжа">
+<label>Группа мышц</label>
+<select name="muscle">
+<option>Грудь</option>
+<option>Спина</option>
+<option>Ноги</option>
+<option>Плечи</option>
+<option>Бицепс</option>
+<option>Трицепс</option>
+<option>Пресс</option>
+<option>Кардио</option>
+</select>
+<div class="row">
+<div><label>Подходы</label><input name="sets" type="number" min="1" required value="3"></div>
+<div><label>Повторы</label><input name="reps" type="number" min="1" required value="10"></div>
+<div><label>Вес, кг</label><input name="weight" type="number" min="0" step="any" required value="0"></div>
+</div>
+<button class="full">Сохранить</button>
+</form>
+</div>
+<div class="card">
+<h3>Таймер отдыха</h3>
+<div class="big" id="timer">01:30</div>
+<div class="row">
+<button onclick="startTimer(60)">60 сек</button>
+<button onclick="startTimer(90)">90 сек</button>
+<button onclick="startTimer(120)">120 сек</button>
+</div>
+<button class="secondary full" onclick="stopTimer()">Стоп</button>
+</div>
+<div class="card">
+<h3>Упражнения за день</h3>
+<div id="gymList"></div>
+</div>
+</section>
+
+<section id="progress" class="page">
+<h2>Прогресс</h2>
+<div class="card">
+<h3>Вес тела</h3>
+<form id="weightForm">
+<input name="weight" type="number" min="1" step="0.1" required placeholder="Вес, кг">
+<button class="full">Записать вес</button>
+</form>
+</div>
+<div class="card">
+<h3>История веса</h3>
+<div id="weightList"></div>
+</div>
+<div class="card">
+<h3>История активности</h3>
+<div id="history"></div>
+</div>
+</section>
+
+<section id="profile" class="page">
+<h2>Профиль</h2>
+<div class="card">
+<h3>Дневные цели</h3>
+<form id="profileForm">
+<label>Имя</label>
+<input name="name" placeholder="Твоё имя">
+<label>Цель по калориям</label>
+<input name="k" type="number" min="1" required>
+<label>Белки, г</label>
+<input name="p" type="number" min="1" required>
+<label>Жиры, г</label>
+<input name="f" type="number" min="1" required>
+<label>Углеводы, г</label>
+<input name="c" type="number" min="1" required>
+<label>Вода, мл</label>
+<input name="water" type="number" min="1" required>
+<button class="full">Сохранить настройки</button>
+</form>
+<p class="muted">Начальные цели демонстрационные. Настрой их под себя.</p>
+</div>
+<div class="card">
+<h3>Резервная копия</h3>
+<button class="full" onclick="backup()">Экспорт данных</button>
+<p class="muted">Данные хранятся на этом устройстве. Сохраняй резервную копию.</p>
+</div>
+</section>
+
+<nav>
+<button data-page="home" class="active" onclick="show('home')"><span>⌂</span>Главная</button>
+<button data-page="food" onclick="show('food')"><span>🍽</span>Питание</button>
+<button data-page="gym" onclick="show('gym')"><span>🏋</span>Зал</button>
+<button data-page="progress" onclick="show('progress')"><span>📊</span>Прогресс</button>
+<button data-page="profile" onclick="show('profile')"><span>⚙</span>Профиль</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const localDate=()=>{
+const d=new Date();
+return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+};
+let db;
+try{db=JSON.parse(localStorage.getItem('fitai_v1'))}catch(e){}
+db=db||{days:{},profile:{name:'',k:2500,p:180,f:80,c:265,water:2500}};
+$('day').value=localDate();
+
+function current(){
+let d=$('day').value||localDate();
+return db.days[d]||(db.days[d]={food:[],gym:[],water:0,weight:null});
+}
+
+function save(){
+try{localStorage.setItem('fitai_v1',JSON.stringify(db))}
+catch(e){alert('Не удалось сохранить данные. Сделай резервную копию.')}
+render();
+}
+
+function show(page){
+document.querySelectorAll('.page').forEach(e=>e.classList.toggle('active',e.id===page));
+document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.page===page));
+window.scrollTo(0,0);
+render();
+}
+
+function esc(s){
+return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function totals(d){
+return d.food.reduce((a,x)=>{
+['k','p','f','c'].forEach(key=>a[key]+=x[key]);
+return a;
+},{k:0,p:0,f:0,c:0});
+}
+
+const round=n=>Math.round(n*10)/10;
+const percent=(a,b)=>Math.max(0,Math.min(100,a/b*100));
+
+function render(){
+const d=current(),t=totals(d),p=db.profile;
+$('cal').textContent=Math.round(t.k);
+$('goal').textContent='из '+p.k+' ккал';
+$('ring').style.background=`conic-gradient(#b5f542 ${percent(t.k,p.k)}%,#343c34 0)`;
+$('macros').innerHTML=[
+['Белки','p','#b5f542'],
+['Жиры','f','#fbbf24'],
+['Углеводы','c','#60a5fa']
+].map(([n,key,color])=>`
+<div class="stat"><span>${n}</span><span>${round(t[key])} / ${p[key]} г</span></div>
+<div class="bar"><div style="width:${percent(t[key],p[key])}%;background:${color}"></div></div>
+`).join('');
+$('water').textContent=d.water+' / '+p.water+' мл';
+$('waterbar').style.width=percent(d.water,p.water)+'%';
+$('today').textContent='Продуктов: '+d.food.length+' · Упражнений: '+d.gym.length;
+
+$('foodList').innerHTML=d.food.map((x,i)=>`
+<div class="item"><div><b>${esc(x.name)}</b>
+<small>${esc(x.meal)} · ${x.grams} г · ${round(x.k)} ккал</small>
+<small>Б ${round(x.p)} / Ж ${round(x.f)} / У ${round(x.c)}</small>
+</div><button class="del" onclick="remove('food',${i})">×</button></div>
+`).join('')||'<p class="muted">Пока пусто</p>';
+
+$('gymList').innerHTML=d.gym.map((x,i)=>`
+<div class="item"><div><b>${esc(x.name)}</b>
+<small>${esc(x.muscle)} · ${x.sets} × ${x.reps} · ${x.weight} кг</small>
+</div><button class="del" onclick="remove('gym',${i})">×</button></div>
+`).join('')||'<p class="muted">Тренировок пока нет</p>';
+
+const dates=Object.keys(db.days).sort().reverse();
+$('weightList').innerHTML=dates.filter(date=>db.days[date].weight!==null).map(date=>`
+<div class="item"><span>${esc(date)}</span><b>${db.days[date].weight} кг</b></div>
+`).join('')||'<p class="muted">Нет записей</p>';
+
+$('history').innerHTML=dates.filter(date=>{
+const x=db.days[date];
+return x.food.length||x.gym.length||x.water||x.weight!==null;
+}).map(date=>{
+const x=db.days[date];
+return `<div class="item"><div>${esc(date)}<small>${Math.round(totals(x).k)} ккал · ${x.gym.length} упражнений</small></div><button class="secondary" onclick="openDay('${date}')">Открыть</button></div>`;
+}).join('')||'<p class="muted">История пока пуста</p>';
+}
+
+function openDay(date){
+$('day').value=date;
+show('home');
+}
+
+function remove(type,i){
+if(confirm('Удалить запись?')){
+current()[type].splice(i,1);
+save();
+}
+}
+
+function addWater(n){
+current().water=Math.max(0,current().water+n);
+save();
+}
+
+function data(form){
+return Object.fromEntries(new FormData(form));
+}
+
+$('foodForm').onsubmit=e=>{
+e.preventDefault();
+const x=data(e.target),m=Number(x.grams)/100;
+current().food.push({
+name:x.name,meal:x.meal,grams:Number(x.grams),
+k:Number(x.k)*m,p:Number(x.p)*m,
+f:Number(x.f)*m,c:Number(x.c)*m
+});
+e.target.reset();
+save();
+show('home');
+};
+
+$('gymForm').onsubmit=e=>{
+e.preventDefault();
+const x=data(e.target);
+current().gym.push({
+name:x.name,muscle:x.muscle,
+sets:Number(x.sets),reps:Number(x.reps),
+weight:Number(x.weight)
+});
+e.target.reset();
+save();
+};
+
+$('weightForm').onsubmit=e=>{
+e.preventDefault();
+current().weight=Number(data(e.target).weight);
+e.target.reset();
+save();
+};
+
+Object.entries(db.profile).forEach(([k,v])=>{
+if($('profileForm').elements[k])
+$('profileForm').elements[k].value=v;
+});
+
+$('profileForm').onsubmit=e=>{
+e.preventDefault();
+const x=data(e.target);
+db.profile={
+name:x.name,k:Number(x.k),p:Number(x.p),
+f:Number(x.f),c:Number(x.c),water:Number(x.water)
+};
+save();
+show('home');
+};
+
+let interval;
+function stopTimer(){
+clearInterval(interval);
+}
+function startTimer(seconds){
+stopTimer();
+const end=Date.now()+seconds*1000;
+function tick(){
+const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+$('timer').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+if(left===0){
+stopTimer();
+alert('Отдых закончен!');
+}
+}
+tick();
+interval=setInterval(tick,250);
+}
+
+function backup(){
+const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='FitAI-backup-'+localDate()+'.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+$('day').onchange=render;
+render();
+</script>
+</body>
+</html>
