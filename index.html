@@ -50,6 +50,8 @@ video{display:block;width:100%;max-height:240px;background:#101210;border-radius
 .chart{margin:8px 0 20px}
 .chart svg{width:100%;display:block}
 a{color:#b5f542}
+.photo-actions button{margin-top:5px}
+.photo-match{text-align:left}
 </style>
 </head>
 <body>
@@ -92,6 +94,19 @@ a{color:#b5f542}
 
 <section id="food" class="page">
 <h2>Питание</h2>
+<div class="card">
+<h3>Еда по фото</h3>
+<p class="muted">Сфотографируй одно блюдо или выбери снимок. Фото обрабатывается на устройстве. При первом запуске браузер скачает модель (~60 МБ).</p>
+<div class="row photo-actions">
+<button type="button" class="secondary" data-photo-input="foodCamera">Сделать фото</button>
+<button type="button" class="secondary" data-photo-input="foodPhoto">Выбрать фото</button>
+</div>
+<input type="file" id="foodCamera" accept="image/*" capture="environment" hidden>
+<input type="file" id="foodPhoto" accept="image/*" hidden>
+<p id="photoStatus" class="muted" role="status" hidden></p>
+<div id="photoMatches"></div>
+<button type="button" id="cancelPhoto" class="secondary full" hidden>Отменить</button>
+</div>
 <div class="card">
 <h3>Найти по штрихкоду</h3>
 <form id="barcodeForm">
@@ -290,7 +305,10 @@ render();
 }
 
 function show(page){
-if(page!=='food') stopScan();
+if(page!=='food'){
+stopScan();
+if(!$('cancelPhoto').hidden) cancelPhoto();
+}
 document.querySelectorAll('.page').forEach(e=>e.classList.toggle('active',e.id===page));
 document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.page===page));
 window.scrollTo(0,0);
@@ -765,6 +783,150 @@ window.addEventListener('pagehide',stopScan);
 document.addEventListener('visibilitychange',()=>{
 if(document.hidden) stopScan();
 });
+
+
+const foodNames=new Map(Object.entries({"apple_pie":"Яблочный пирог","baby_back_ribs":"Свиные рёбрышки","baklava":"Пахлава","beef_carpaccio":"Карпаччо из говядины","beef_tartare":"Тартар из говядины","beet_salad":"Салат со свёклой","beignets":"Пончики бенье","bibimbap":"Пибимпап","bread_pudding":"Хлебный пудинг","breakfast_burrito":"Буррито на завтрак","bruschetta":"Брускетта","caesar_salad":"Салат «Цезарь»","cannoli":"Канноли","caprese_salad":"Капрезе","carrot_cake":"Морковный торт","ceviche":"Севиче","cheese_plate":"Сырная тарелка","cheesecake":"Чизкейк","chicken_curry":"Карри с курицей","chicken_quesadilla":"Кесадилья с курицей","chicken_wings":"Куриные крылышки","chocolate_cake":"Шоколадный торт","chocolate_mousse":"Шоколадный мусс","churros":"Чуррос","clam_chowder":"Суп из моллюсков","club_sandwich":"Клаб-сэндвич","crab_cakes":"Крабовые котлетки","creme_brulee":"Крем-брюле","croque_madame":"Крок-мадам","cup_cakes":"Капкейки","deviled_eggs":"Фаршированные яйца","donuts":"Пончики","dumplings":"Пельмени или дамплинги","edamame":"Эдамаме","eggs_benedict":"Яйца бенедикт","escargots":"Улитки эскарго","falafel":"Фалафель","filet_mignon":"Филе-миньон","fish_and_chips":"Рыба с картофелем фри","foie_gras":"Фуа-гра","french_fries":"Картофель фри","french_onion_soup":"Французский луковый суп","french_toast":"Французские тосты","fried_calamari":"Жареные кальмары","fried_rice":"Жареный рис","frozen_yogurt":"Замороженный йогурт","garlic_bread":"Чесночный хлеб","gnocchi":"Ньокки","greek_salad":"Греческий салат","grilled_cheese_sandwich":"Горячий сэндвич с сыром","grilled_salmon":"Лосось на гриле","guacamole":"Гуакамоле","gyoza":"Гёдза","hamburger":"Гамбургер","hot_and_sour_soup":"Кисло-острый суп","hot_dog":"Хот-дог","huevos_rancheros":"Яичница по-мексикански","hummus":"Хумус","ice_cream":"Мороженое","lasagna":"Лазанья","lobster_bisque":"Биск из лобстера","lobster_roll_sandwich":"Сэндвич с лобстером","macaroni_and_cheese":"Макароны с сыром","macarons":"Макарон","miso_soup":"Мисо-суп","mussels":"Мидии","nachos":"Начос","omelette":"Омлет","onion_rings":"Луковые кольца","oysters":"Устрицы","pad_thai":"Пад-тай","paella":"Паэлья","pancakes":"Панкейки","panna_cotta":"Панна-котта","peking_duck":"Утка по-пекински","pho":"Фо","pizza":"Пицца","pork_chop":"Свиная отбивная","poutine":"Путин из картофеля фри","prime_rib":"Ростбиф из рёберной части","pulled_pork_sandwich":"Сэндвич с рваной свининой","ramen":"Рамен","ravioli":"Равиоли","red_velvet_cake":"Торт «Красный бархат»","risotto":"Ризотто","samosa":"Самоса","sashimi":"Сашими","scallops":"Морские гребешки","seaweed_salad":"Салат из водорослей","shrimp_and_grits":"Креветки с кукурузной кашей","spaghetti_bolognese":"Спагетти болоньезе","spaghetti_carbonara":"Спагетти карбонара","spring_rolls":"Спринг-роллы","steak":"Стейк","strawberry_shortcake":"Клубничный торт","sushi":"Суши","tacos":"Тако","takoyaki":"Такояки","tiramisu":"Тирамису","tuna_tartare":"Тартар из тунца","waffles":"Вафли"}));
+const photoStatus=$('photoStatus'), photoMatches=$('photoMatches');
+let photoWorker, photoJob=0, photoTimer;
+
+function showPhotoStatus(message){
+photoStatus.textContent=message;
+photoStatus.hidden=!message;
+}
+
+function endPhotoJob(){
+clearTimeout(photoTimer);
+$('cancelPhoto').hidden=true;
+}
+
+function cancelPhoto(message=''){
+photoJob++;
+endPhotoJob();
+photoWorker?.terminate();
+photoWorker=null;
+photoMatches.replaceChildren();
+showPhotoStatus(message);
+}
+
+$('cancelPhoto').onclick=()=>cancelPhoto('Распознавание отменено.');
+window.addEventListener('pagehide',()=>cancelPhoto());
+
+function showPhotoOptions(predictions){
+if(!predictions.length){
+showPhotoStatus('Не удалось подобрать блюдо. Введи название вручную.');
+return;
+}
+showPhotoStatus(predictions[0].score<.45 ?
+'Модель не уверена. Если нужного блюда нет, введи название вручную.' :
+'Выбери подходящий вариант. Вес порции и КБЖУ нужно указать вручную.');
+for(const {label} of predictions){
+const key=label.toLowerCase().replaceAll(' ','_');
+const name=foodNames.get(key)||label.replaceAll('_',' ');
+const button=document.createElement('button');
+button.type='button';
+button.className='secondary full photo-match';
+button.textContent=name;
+button.onclick=()=>{
+lookupRequest?.abort();
+lookupRequest=null;
+$('lookupButton').disabled=false;
+$('barcodeStatus').textContent='';
+const form=$('foodForm').elements;
+form.name.value=name;
+for(const field of ['grams','k','p','f','c']) form[field].value='';
+photoMatches.replaceChildren();
+showPhotoStatus('Название подставлено в форму питания.');
+form.grams.focus();
+};
+photoMatches.append(button);
+}
+}
+
+function getPhotoWorker(){
+if(photoWorker) return photoWorker;
+const worker=new Worker('./food-photo.js',{type:'module'});
+worker.onmessage=({data})=>{
+if(data.job!==photoJob||photoWorker!==worker) return;
+if(data.status==='loading'){
+showPhotoStatus(Number.isFinite(data.progress) ?
+  'Скачиваю модель… '+Math.round(data.progress)+'%' :
+  'Загружаю модель и готовлю распознавание…');
+}else if(data.status==='running'){
+showPhotoStatus('Распознаю блюдо на устройстве…');
+}else if(data.status==='done'){
+endPhotoJob();
+showPhotoOptions(data.predictions);
+}else{
+cancelPhoto('Распознавание недоступно. Проверь интернет для загрузки модели или введи блюдо вручную.');
+}
+};
+worker.onerror=()=>{
+if(photoWorker===worker) cancelPhoto('Не удалось запустить модель в этом браузере. Введи блюдо вручную.');
+};
+photoWorker=worker;
+return worker;
+}
+
+async function photoPixels(file){
+const url=URL.createObjectURL(file);
+try{
+const img=new Image();
+img.src=url;
+await img.decode();
+const ratio=Math.min(1,512/Math.max(img.naturalWidth,img.naturalHeight));
+const canvas=document.createElement('canvas');
+canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+const context=canvas.getContext('2d',{alpha:false});
+context.drawImage(img,0,0,canvas.width,canvas.height);
+return context.getImageData(0,0,canvas.width,canvas.height);
+}finally{
+URL.revokeObjectURL(url);
+}
+}
+
+async function analyzePhoto(file){
+if(!$('cancelPhoto').hidden) cancelPhoto();
+const job=++photoJob;
+photoMatches.replaceChildren();
+if(file.size>20*1024*1024){
+showPhotoStatus('Файл больше 20 МБ. Выбери снимок меньшего размера.');
+return;
+}
+stopScan();
+showPhotoStatus('Открываю фото…');
+$('cancelPhoto').hidden=false;
+let image;
+try{
+image=await photoPixels(file);
+}catch{
+if(photoJob===job){
+endPhotoJob();
+showPhotoStatus('Не удалось открыть фото. Попробуй JPEG или PNG.');
+}
+return;
+}
+if(photoJob!==job) return;
+try{
+const worker=getPhotoWorker();
+showPhotoStatus('Готовлю распознавание…');
+photoTimer=setTimeout(()=>cancelPhoto('Модель не успела загрузиться или обработать фото. Попробуй ещё раз.'),180000);
+worker.postMessage({job,width:image.width,height:image.height,pixels:image.data},[image.data.buffer]);
+}catch{
+cancelPhoto('Не удалось запустить модель. Введи блюдо вручную.');
+}
+}
+
+for(const button of document.querySelectorAll('[data-photo-input]')){
+button.onclick=()=>$(button.dataset.photoInput).click();
+}
+for(const id of ['foodCamera','foodPhoto']){
+$(id).onchange=e=>{
+const file=e.target.files[0];
+e.target.value='';
+if(file) analyzePhoto(file);
+};
+}
 
 $('day').onchange=render;
 loadProfile();
