@@ -1497,14 +1497,28 @@ return plateLine?unadjustedPhotoWeight(
 ):null;
 }
 
+const photoCalibrationLimit=20;
+const validPhotoFactor=factor=>between(factor,.0001,10000);
+
+function photoCalibrationSamples(stored){
+if(validPhotoFactor(stored)) return [stored];
+return Array.isArray(stored)&&stored.length>0&&stored.length<=photoCalibrationLimit&&
+  Array.from(stored).every(validPhotoFactor)?stored:[];
+}
+
 function validPhotoCalibration(calibrations){
-return isObject(calibrations)&&Object.entries(calibrations).every(([key,factor])=>
-  foodNames.has(key)&&between(factor,.0001,10000));
+return isObject(calibrations)&&Object.entries(calibrations).every(([key,stored])=>
+  foodNames.has(key)&&photoCalibrationSamples(stored).length>0);
+}
+
+function averagePhotoCorrection(samples){
+if(!samples.length) return null;
+const usable=samples.length>=3?[...samples].sort((a,b)=>a-b).slice(1,-1):samples;
+return usable.reduce((sum,value)=>sum+value,0)/usable.length;
 }
 
 function dishCalibration(dish){
-const factor=db.profile.photoWeightCalibration?.[dish.key];
-return between(factor,.0001,10000)?factor:null;
+return averagePhotoCorrection(photoCalibrationSamples(db.profile.photoWeightCalibration?.[dish.key]));
 }
 
 function estimateDishWeight(dish){
@@ -1515,21 +1529,20 @@ return base===null?null:photoWeightGrams(base*(dishCalibration(dish)??1));
 function refreshDishCalibration(dish){
 const known=foodNames.has(dish.key);
 const measured=dish.actualWeight.valueAsNumber;
-const factor=dishCalibration(dish);
+const count=photoCalibrationSamples(db.profile.photoWeightCalibration?.[dish.key]).length;
 const reading=baseDishWeight(dish);
 dish.calibrationBox.hidden=!known;
 dish.rememberWeight.disabled=!known||reading===null||!!marking||!between(measured,1,10000);
-dish.forgetWeight.hidden=factor===null;
+dish.forgetWeight.hidden=!count;
 dish.forgetWeight.disabled=!!marking;
 dish.calibrationLabel.textContent=known?'Поправка для «'+foodNames.get(dish.key)+'». '+
-  (factor===null?'Сохрани фактический вес, когда готова разметка блюда.':
-  'Личная поправка применяется к следующим оценкам по фото.'):'';
+  (count?'Учтено взвешиваний: '+count+'.':'Добавь фактический вес, когда готова разметка блюда.'):'';
 }
 
 function storeDishCalibration(dish,factor){
 const calibration={...db.profile.photoWeightCalibration};
 if(factor===null) delete calibration[dish.key];
-else calibration[dish.key]=factor;
+else calibration[dish.key]=[...photoCalibrationSamples(calibration[dish.key]),factor].slice(-photoCalibrationLimit);
 const next={...db,profile:{...db.profile,photoWeightCalibration:calibration}};
 try{
 localStorage.setItem('fitai_v1',JSON.stringify(next));
@@ -1585,13 +1598,13 @@ dish.grams.value=measured;
 dish.hint.textContent='Вес с кухонных весов · '+portionNumber.format(measured)+' г';
 dish.hint.hidden=false;
 dish.actualWeight.value='';
-dish.calibrationStatus.textContent='Поправка сохранена на устройстве.';
+dish.calibrationStatus.textContent='Взвешивание сохранено на устройстве.';
 refreshDishCalibration(dish);
 updateMealTotal();
 };
 dish.forgetWeight.onclick=()=>{
 if(dish.forgetWeight.disabled||dishCalibration(dish)===null||!foodNames.has(dish.key)) return;
-if(storeDishCalibration(dish,null)) dish.calibrationStatus.textContent='Поправка сброшена.';
+if(storeDishCalibration(dish,null)) dish.calibrationStatus.textContent='Взвешивания и поправка сброшены.';
 };
 dish.apply.onclick=()=>{
 const grams=estimateDishWeight(dish);
@@ -1738,9 +1751,10 @@ card.innerHTML=`
 <button type="button" class="secondary full apply-photo-weight" disabled>Подставить оценку веса</button>
 <div class="weight-calibration" hidden>
 <p class="muted calibration-label"></p>
+<p class="muted">FitAI хранит последние 20 взвешиваний. С третьего замера средняя поправка считается без самого большого и маленького значений.</p>
 <label>Фактический вес с кухонных весов, г<input type="number" name="actualDishWeight" min="1" max="10000" inputmode="decimal" step="any"></label>
-<button type="button" class="secondary full remember-photo-weight" disabled>Запомнить поправку для блюда</button>
-<button type="button" class="secondary full forget-photo-weight" hidden>Сбросить поправку для блюда</button>
+<button type="button" class="secondary full remember-photo-weight" disabled>Добавить взвешивание</button>
+<button type="button" class="secondary full forget-photo-weight" hidden>Сбросить взвешивания</button>
 <output class="muted calibration-status" role="status"></output>
 </div>
 </details>
