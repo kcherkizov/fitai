@@ -69,6 +69,10 @@ a{color:#b5f542}
 .photo-dish .weight-controls{border-top:1px solid #3a443a;padding-top:8px}
 .photo-dish .weight-controls input,.photo-dish .weight-controls select{margin-bottom:0}
 .photo-dish .weight-calibration{margin-top:12px;padding-top:8px;border-top:1px solid #3a443a}
+.weigh-history{margin-top:12px}
+.weigh-history .item{padding:9px 0}
+.weigh-history .item button{flex-shrink:0}
+.weigh-history .item small{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -308,6 +312,12 @@ a{color:#b5f542}
 <button class="full">Сохранить настройки</button>
 </form>
 <p class="muted">Начальные цели демонстрационные. Настрой их под себя.</p>
+</div>
+<div class="card">
+<h3>История взвешиваний</h3>
+<label for="weighHistoryDish" id="weighHistoryLabel" hidden>Блюдо</label>
+<select id="weighHistoryDish" hidden></select>
+<div id="weighHistoryProfile"></div>
 </div>
 <div class="card">
 <h3>Резервная копия</h3>
@@ -710,7 +720,9 @@ try{localStorage.setItem('fitai_v1',JSON.stringify(restored));}
 catch{throw new Error('Не удалось записать копию. Текущие данные сохранены.');}
 db=restored;
 loadProfile();
+weighHistoryUndo=null;
 refreshScanButtons();
+renderWeighHistories();
 render();
 status.textContent='Данные восстановлены.';
 }catch(error){
@@ -1499,11 +1511,27 @@ return plateLine?unadjustedPhotoWeight(
 
 const photoCalibrationLimit=20;
 const validPhotoFactor=factor=>between(factor,.0001,10000);
+let weighHistoryUndo;
+const weighDate=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'});
+const factorNumber=new Intl.NumberFormat('ru-RU',{maximumSignificantDigits:4});
+
+function validPhotoSample(sample){
+return validPhotoFactor(sample)||(isObject(sample)&&between(sample.actual,1,10000)&&
+  between(sample.baseline,1,10000)&&between(sample.at,1,8640000000000000));
+}
 
 function photoCalibrationSamples(stored){
 if(validPhotoFactor(stored)) return [stored];
 return Array.isArray(stored)&&stored.length>0&&stored.length<=photoCalibrationLimit&&
-  Array.from(stored).every(validPhotoFactor)?stored:[];
+  Array.from(stored).every(validPhotoSample)?stored:[];
+}
+
+function photoSampleFactor(sample){
+return typeof sample==='number'?sample:sample.actual/sample.baseline;
+}
+
+function dishSamples(key){
+return photoCalibrationSamples(db.profile.photoWeightCalibration?.[key]);
 }
 
 function validPhotoCalibration(calibrations){
@@ -1513,12 +1541,13 @@ return isObject(calibrations)&&Object.entries(calibrations).every(([key,stored])
 
 function averagePhotoCorrection(samples){
 if(!samples.length) return null;
-const usable=samples.length>=3?[...samples].sort((a,b)=>a-b).slice(1,-1):samples;
+const factors=samples.map(photoSampleFactor);
+const usable=factors.length>=3?factors.sort((a,b)=>a-b).slice(1,-1):factors;
 return usable.reduce((sum,value)=>sum+value,0)/usable.length;
 }
 
 function dishCalibration(dish){
-return averagePhotoCorrection(photoCalibrationSamples(db.profile.photoWeightCalibration?.[dish.key]));
+return averagePhotoCorrection(dishSamples(dish.key));
 }
 
 function estimateDishWeight(dish){
@@ -1529,7 +1558,7 @@ return base===null?null:photoWeightGrams(base*(dishCalibration(dish)??1));
 function refreshDishCalibration(dish){
 const known=foodNames.has(dish.key);
 const measured=dish.actualWeight.valueAsNumber;
-const count=photoCalibrationSamples(db.profile.photoWeightCalibration?.[dish.key]).length;
+const count=dishSamples(dish.key).length;
 const reading=baseDishWeight(dish);
 dish.calibrationBox.hidden=!known;
 dish.rememberWeight.disabled=!known||reading===null||!!marking||!between(measured,1,10000);
@@ -1539,21 +1568,82 @@ dish.calibrationLabel.textContent=known?'Поправка для «'+foodNames.g
   (count?'Учтено взвешиваний: '+count+'.':'Добавь фактический вес, когда готова разметка блюда.'):'';
 }
 
-function storeDishCalibration(dish,factor){
+function writeWeighHistory(key,samples,undo=null){
 const calibration={...db.profile.photoWeightCalibration};
-if(factor===null) delete calibration[dish.key];
-else calibration[dish.key]=[...photoCalibrationSamples(calibration[dish.key]),factor].slice(-photoCalibrationLimit);
+if(samples.length) calibration[key]=samples;
+else delete calibration[key];
 const next={...db,profile:{...db.profile,photoWeightCalibration:calibration}};
 try{
 localStorage.setItem('fitai_v1',JSON.stringify(next));
 }catch{
-dish.calibrationStatus.textContent='Не удалось сохранить поправку на устройстве.';
 return false;
 }
 db=next;
+weighHistoryUndo=undo;
 for(const item of mealFields.values()) refreshPhotoWeight(item);
+renderWeighHistories();
 return true;
 }
+
+function renderWeighHistory(container,key){
+container.replaceChildren();
+const samples=dishSamples(key);
+const status=document.createElement('p');
+status.className='muted';
+status.setAttribute('role','status');
+const factor=averagePhotoCorrection(samples);
+status.textContent=factor===null?'Нет взвешиваний.':'Текущая поправка · ×'+factorNumber.format(factor);
+container.append(status);
+const save=(next,undo)=>{
+if(!writeWeighHistory(key,next,undo)) status.textContent='Не удалось сохранить изменения на устройстве.';
+};
+if(weighHistoryUndo?.key===key){
+const undo=document.createElement('button');
+undo.type='button';
+undo.className='secondary full';
+undo.textContent='Вернуть удалённое';
+undo.onclick=()=>save(weighHistoryUndo.samples);
+container.append(undo);
+}
+for(let i=samples.length-1;i>=0;i--){
+const sample=samples[i];
+const row=document.createElement('div');
+row.className='item';
+const info=document.createElement('div');
+const weight=document.createElement('b');
+const detail=document.createElement('small');
+if(typeof sample==='number'){
+weight.textContent='Старый замер · ×'+factorNumber.format(sample);
+detail.textContent='Вес и дата отсутствуют';
+}else{
+weight.textContent=portionNumber.format(sample.actual)+' г';
+detail.textContent=weighDate.format(sample.at)+' · оценка без поправки '+portionNumber.format(sample.baseline)+' г';
+}
+const removeButton=document.createElement('button');
+removeButton.type='button';
+removeButton.className='del';
+removeButton.textContent='Удалить';
+removeButton.setAttribute('aria-label','Удалить замер: '+weight.textContent);
+removeButton.onclick=()=>save(samples.filter((_,index)=>index!==i),{key,samples});
+info.append(weight,detail);
+row.append(info,removeButton);
+container.append(row);
+}
+}
+
+function renderWeighHistories(){
+const select=$('weighHistoryDish');
+const selected=select.value;
+const keys=Array.from(foodNames.keys()).filter(key=>dishSamples(key).length||weighHistoryUndo?.key===key);
+keys.sort((a,b)=>foodNames.get(a).localeCompare(foodNames.get(b),'ru'));
+select.replaceChildren(...keys.map(key=>new Option(foodNames.get(key),key)));
+select.value=keys.includes(selected)?selected:(keys[0]??'');
+select.hidden=$('weighHistoryLabel').hidden=!keys.length;
+renderWeighHistory($('weighHistoryProfile'),select.value);
+for(const dish of mealFields.values()) renderWeighHistory(dish.history,dish.key);
+}
+
+$('weighHistoryDish').onchange=event=>renderWeighHistory($('weighHistoryProfile'),event.target.value);
 
 function refreshPhotoWeight(dish){
 const ready=!!plateLine&&validPlateDiameter();
@@ -1593,7 +1683,11 @@ const reading=baseDishWeight(dish);
 const measured=dish.actualWeight.valueAsNumber;
 if(reading===null||!between(measured,1,10000)||!foodNames.has(dish.key)) return;
 // Always compare the scale reading with the original estimate, not the adjusted result.
-if(!storeDishCalibration(dish,measured/reading)) return;
+const samples=[...dishSamples(dish.key),{actual:measured,baseline:reading,at:Date.now()}].slice(-photoCalibrationLimit);
+if(!writeWeighHistory(dish.key,samples)){
+dish.calibrationStatus.textContent='Не удалось сохранить взвешивание на устройстве.';
+return;
+}
 dish.grams.value=measured;
 dish.hint.textContent='Вес с кухонных весов · '+portionNumber.format(measured)+' г';
 dish.hint.hidden=false;
@@ -1604,7 +1698,11 @@ updateMealTotal();
 };
 dish.forgetWeight.onclick=()=>{
 if(dish.forgetWeight.disabled||dishCalibration(dish)===null||!foodNames.has(dish.key)) return;
-if(storeDishCalibration(dish,null)) dish.calibrationStatus.textContent='Взвешивания и поправка сброшены.';
+if(writeWeighHistory(dish.key,[],{key:dish.key,samples:dishSamples(dish.key)})){
+dish.calibrationStatus.textContent='Взвешивания и поправка сброшены.';
+}else{
+dish.calibrationStatus.textContent='Не удалось сбросить взвешивания.';
+}
 };
 dish.apply.onclick=()=>{
 const grams=estimateDishWeight(dish);
@@ -1756,6 +1854,10 @@ card.innerHTML=`
 <button type="button" class="secondary full remember-photo-weight" disabled>Добавить взвешивание</button>
 <button type="button" class="secondary full forget-photo-weight" hidden>Сбросить взвешивания</button>
 <output class="muted calibration-status" role="status"></output>
+<details class="weigh-history">
+<summary>История взвешиваний</summary>
+<div class="dish-weigh-history"></div>
+</details>
 </div>
 </details>
 <details${estimate?'':' open'}>
@@ -1777,7 +1879,8 @@ height:input('dishHeight'),density:input('dishDensity'),weightOutput:card.queryS
 measureNote:card.querySelector('.dish-measure-note'),
 calibrationBox:card.querySelector('.weight-calibration'),calibrationLabel:card.querySelector('.calibration-label'),
 actualWeight:input('actualDishWeight'),rememberWeight:card.querySelector('.remember-photo-weight'),
-forgetWeight:card.querySelector('.forget-photo-weight'),calibrationStatus:card.querySelector('.calibration-status')
+forgetWeight:card.querySelector('.forget-photo-weight'),calibrationStatus:card.querySelector('.calibration-status'),
+history:card.querySelector('.dish-weigh-history')
 };
 setupDishPhotoWeight(dish);
 card.querySelector('legend').textContent=name||'Блюдо';
@@ -1813,6 +1916,7 @@ card.querySelector('legend').textContent=dish.name.value.trim()||'Блюдо';
 };
 mealFields.set(card,dish);
 photoDishes.append(card);
+renderWeighHistory(dish.history,key);
 if(mealImage) drawMealSelection();
 else refreshPhotoWeight(dish);
 $('photoMealMessage').hidden=true;
@@ -1896,6 +2000,7 @@ updateMealTotal();
 $('day').onchange=render;
 loadProfile();
 updatePortion();
+renderWeighHistories();
 render();
 </script>
 </body>
