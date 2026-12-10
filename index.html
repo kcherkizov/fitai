@@ -73,6 +73,9 @@ a{color:#b5f542}
 .weigh-history .item{padding:9px 0}
 .weigh-history .item button{flex-shrink:0}
 .weigh-history .item small{overflow-wrap:anywhere}
+.weigh-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.weigh-actions button{padding:7px 9px;font-size:13px}
+.weigh-edit{width:100%}
 </style>
 </head>
 <body>
@@ -1568,7 +1571,7 @@ dish.calibrationLabel.textContent=known?'Поправка для «'+foodNames.g
   (count?'Учтено взвешиваний: '+count+'.':'Добавь фактический вес, когда готова разметка блюда.'):'';
 }
 
-function writeWeighHistory(key,samples,undo=null){
+function writeWeighHistory(key,samples,undo=null,replacement=null){
 const calibration={...db.profile.photoWeightCalibration};
 if(samples.length) calibration[key]=samples;
 else delete calibration[key];
@@ -1581,6 +1584,9 @@ return false;
 db=next;
 weighHistoryUndo=undo;
 for(const item of mealFields.values()){
+if(item.key===key&&replacement&&item.weightSample===replacement.previous){
+setDraftMeasuredWeight(item,replacement.sample);
+}
 if(item.key===key&&undo&&item.weightSample&&undo.samples.includes(item.weightSample)&&!samples.includes(item.weightSample)){
 replaceDeletedDraftWeight(item);
 }
@@ -1632,9 +1638,72 @@ removeButton.textContent='Удалить';
 removeButton.setAttribute('aria-label','Удалить замер: '+weight.textContent);
 removeButton.onclick=()=>save(samples.filter((_,index)=>index!==i),{key,samples});
 info.append(weight,detail);
-row.append(info,removeButton);
+const actions=document.createElement('div');
+actions.className='weigh-actions';
+if(typeof sample!=='number'){
+const editButton=document.createElement('button');
+editButton.type='button';
+editButton.className='secondary';
+editButton.textContent='Исправить';
+editButton.setAttribute('aria-label','Исправить замер: '+weight.textContent);
+editButton.onclick=()=>editWeighSample(row,key,samples,i);
+actions.append(editButton);
+}
+actions.append(removeButton);
+row.append(info,actions);
 container.append(row);
 }
+}
+
+function editWeighSample(row,key,samples,index){
+const previous=samples[index];
+const editor=document.createElement('div');
+editor.className='weigh-edit';
+const label=document.createElement('label');
+label.textContent='Новый фактический вес, г';
+const field=document.createElement('input');
+field.type='number';
+field.inputMode='decimal';
+field.step='any';
+field.min='1';
+field.max='10000';
+field.value=previous.actual;
+label.append(field);
+const actions=document.createElement('div');
+actions.className='weigh-actions';
+const save=document.createElement('button');
+save.type='button';
+save.textContent='Сохранить вес';
+const cancel=document.createElement('button');
+cancel.type='button';
+cancel.className='secondary';
+cancel.textContent='Отмена';
+const status=document.createElement('p');
+status.className='muted';
+status.setAttribute('role','status');
+save.onclick=()=>{
+if(!between(field.valueAsNumber,1,10000)){
+status.textContent='Введи вес от 1 до 10 000 г.';
+field.focus();
+return;
+}
+const sample={...previous,actual:field.valueAsNumber};
+const next=[...samples];
+next[index]=sample;
+if(!writeWeighHistory(key,next,null,{previous,sample})){
+status.textContent='Не удалось сохранить вес на устройстве.';
+}
+};
+field.onkeydown=event=>{
+if(event.key!=='Enter') return;
+event.preventDefault();
+save.click();
+};
+cancel.onclick=renderWeighHistories;
+actions.append(save,cancel);
+editor.append(label,actions,status);
+row.replaceChildren(editor);
+field.focus();
 }
 
 function renderWeighHistories(){
@@ -1666,6 +1735,13 @@ dish.weightOutput.textContent=grams!==null ?
   (dishCalibration(dish)===null?'':' · с личной поправкой') :
   (dish.bounds&&ready?'Проверь среднюю высоту, разметку и поправку веса.':'');
 refreshDishCalibration(dish);
+}
+
+function setDraftMeasuredWeight(dish,sample){
+dish.weightSample=sample;
+dish.grams.value=sample.actual;
+dish.hint.textContent='Вес с кухонных весов · '+portionNumber.format(sample.actual)+' г';
+dish.hint.hidden=false;
 }
 
 function replaceDeletedDraftWeight(dish){
@@ -1704,10 +1780,7 @@ if(!writeWeighHistory(dish.key,samples)){
 dish.calibrationStatus.textContent='Не удалось сохранить взвешивание на устройстве.';
 return;
 }
-dish.weightSample=sample;
-dish.grams.value=measured;
-dish.hint.textContent='Вес с кухонных весов · '+portionNumber.format(measured)+' г';
-dish.hint.hidden=false;
+setDraftMeasuredWeight(dish,sample);
 dish.actualWeight.value='';
 dish.calibrationStatus.textContent='Взвешивание сохранено на устройстве.';
 refreshDishCalibration(dish);
