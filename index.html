@@ -117,7 +117,7 @@ a{color:#b5f542}
 <input type="file" id="foodPhoto" accept="image/*" hidden>
 <div id="multiPhotoPanel" hidden>
 <canvas id="mealImage" aria-label="Фото с выделенной областью"></canvas>
-<p class="muted">Подтверди предложенные блюда. Чтобы найти пропущенное, нажми на два противоположных угла области вокруг блюда или обведи его пальцем.</p>
+<p class="muted">Проверь предложенные блюда и веса. Чтобы найти пропущенное, нажми на два противоположных угла области вокруг блюда или обведи его пальцем.</p>
 <div class="row photo-actions">
 <button type="button" class="secondary" id="scanAllDishes">Найти блюда</button>
 <button type="button" class="secondary" id="scanDishArea" disabled>Распознать область</button>
@@ -129,6 +129,7 @@ a{color:#b5f542}
 <button type="button" id="cancelPhoto" class="secondary full" hidden>Отменить</button>
 <form id="photoMealForm" hidden>
 <h4>Блюда с фото</h4>
+<p class="muted">Вес подставляется по типичной порции для блюда. Проверь его перед сохранением.</p>
 <div id="photoDishes"></div>
 <label for="photoMealType">Приём пищи для всех блюд</label>
 <select id="photoMealType"></select>
@@ -161,7 +162,8 @@ a{color:#b5f542}
 <label>Название продукта</label>
 <input name="name" required placeholder="Например, куриная грудка">
 <label for="portionGrams">Вес порции, г</label>
-<input id="portionGrams" name="grams" type="number" min="1" step="any" required value="100">
+<input id="portionGrams" name="grams" type="number" min="1" step="any" required value="100" aria-describedby="photoPortionHint">
+<p id="photoPortionHint" class="muted" hidden></p>
 <p><strong>КБЖУ на 100 г</strong></p>
 <p id="foodEstimate" class="muted" hidden>Оценка по <a id="foodEstimateLink" target="_blank" rel="noopener noreferrer">справочному примеру</a>. Состав блюда зависит от рецепта. Поля можно исправить.</p>
 <label for="portionKcal">Калории</label>
@@ -457,6 +459,7 @@ $('portionTotal').textContent=total ?
 
 foodForm.addEventListener('input',event=>{
 if(event.target.name==='name') $('foodEstimate').hidden=true;
+if(event.target.name==='name'||event.target.name==='grams') $('photoPortionHint').hidden=true;
 if(event.target.name==='grams'||macroKeys.includes(event.target.name)) updatePortion();
 });
 
@@ -471,6 +474,7 @@ const planned=e.submitter?.name==='plan';
 entriesFor('food',planned).push({name:x.name,meal:x.meal,grams,...total});
 e.target.reset();
 $('foodEstimate').hidden=true;
+$('photoPortionHint').hidden=true;
 updatePortion();
 save();
 if(!planned) show('home');
@@ -744,6 +748,7 @@ form[field].value=present?Number(raw):'';
 incomplete ||= !present;
 }
 $('foodEstimate').hidden=true;
+$('photoPortionHint').hidden=true;
 updatePortion();
 status.textContent=incomplete?'Заполни недостающие данные с упаковки.':'Проверь данные с упаковки и укажи вес порции.';
 $('foodForm').scrollIntoView({block:'start'});
@@ -957,6 +962,116 @@ const foodEstimates={
   tuna_tartare: ["https://spesaonline.conad.it/p/sapori-idee-conad-tartare-di-tonno-100-g--11137166", 124, 23, 2.7, 1.9],
   waffles: [2708325, 373, 8.7, 18.8, 41.5]
 };
+// Rounded household portions, based on USDA FNDDS where available and typical servings otherwise.
+const photoPortions=new Map([
+  ["apple_pie",[150,"1 кусок"]],
+  ["baby_back_ribs",[105,"3 рёбрышка без костей"]],
+  ["baklava",[80,"1 кусок"]],
+  ["beef_carpaccio",[100,"небольшая тарелка"]],
+  ["beef_tartare",[120,"1 порция"]],
+  ["beet_salad",[150,"небольшая миска"]],
+  ["beignets",[90,"2 пончика"]],
+  ["bibimbap",[320,"1 миска"]],
+  ["bread_pudding",[200,"1 чашка"]],
+  ["breakfast_burrito",[180,"1 буррито"]],
+  ["bruschetta",[86,"2 ломтика"]],
+  ["caesar_salad",[160,"1 миска"]],
+  ["cannoli",[60,"1 канноли"]],
+  ["caprese_salad",[160,"1 чашка"]],
+  ["carrot_cake",[200,"1 кусок"]],
+  ["ceviche",[125,"½ чашки"]],
+  ["cheese_plate",[60,"несколько ломтиков"]],
+  ["cheesecake",[175,"1 кусок"]],
+  ["chicken_curry",[240,"1 чашка"]],
+  ["chicken_quesadilla",[140,"1 кесадилья"]],
+  ["chicken_wings",[88,"4 кусочка без костей"]],
+  ["chocolate_cake",[65,"1 обычный кусок"]],
+  ["chocolate_mousse",[85,"½ чашки"]],
+  ["churros",[90,"2 чуррос"]],
+  ["clam_chowder",[255,"1 чашка"]],
+  ["club_sandwich",[130,"1 сэндвич"]],
+  ["crab_cakes",[85,"1 котлетка"]],
+  ["creme_brulee",[130,"½ чашки"]],
+  ["croque_madame",[180,"1 сэндвич"]],
+  ["cup_cakes",[90,"1 капкейк"]],
+  ["deviled_eggs",[60,"2 яйца"]],
+  ["donuts",[75,"1 пончик"]],
+  ["dumplings",[150,"6 штук"]],
+  ["edamame",[80,"½ чашки без стручков"]],
+  ["eggs_benedict",[155,"1 яйцо бенедикт"]],
+  ["escargots",[30,"6 улиток без раковин"]],
+  ["falafel",[68,"4 шарика"]],
+  ["filet_mignon",[160,"1 стейк"]],
+  ["fish_and_chips",[350,"1 порция рыбы с картофелем"]],
+  ["foie_gras",[40,"1 ломтик"]],
+  ["french_fries",[120,"1 средняя порция"]],
+  ["french_onion_soup",[245,"1 чашка"]],
+  ["french_toast",[130,"2 ломтика"]],
+  ["fried_calamari",[135,"1 чашка"]],
+  ["fried_rice",[198,"1 чашка"]],
+  ["frozen_yogurt",[160,"1 шарик"]],
+  ["garlic_bread",[79,"1 средний ломтик"]],
+  ["gnocchi",[188,"1 чашка"]],
+  ["greek_salad",[210,"1 миска"]],
+  ["grilled_cheese_sandwich",[116,"1 сэндвич"]],
+  ["grilled_salmon",[140,"1 небольшое филе"]],
+  ["guacamole",[45,"3 столовые ложки"]],
+  ["gyoza",[150,"6 штук"]],
+  ["hamburger",[145,"1 гамбургер"]],
+  ["hot_and_sour_soup",[245,"1 чашка"]],
+  ["hot_dog",[57,"1 сосиска"]],
+  ["huevos_rancheros",[236,"порция из 2 яиц"]],
+  ["hummus",[45,"3 столовые ложки"]],
+  ["ice_cream",[120,"1 шарик"]],
+  ["lasagna",[206,"1 кусок"]],
+  ["lobster_bisque",[255,"1 чашка"]],
+  ["lobster_roll_sandwich",[180,"1 сэндвич"]],
+  ["macaroni_and_cheese",[230,"1 чашка"]],
+  ["macarons",[24,"2 штуки"]],
+  ["miso_soup",[245,"1 чашка"]],
+  ["mussels",[135,"1 чашка без раковин"]],
+  ["nachos",[135,"1 чашка"]],
+  ["omelette",[110,"омлет из 2 яиц"]],
+  ["onion_rings",[120,"1 порция"]],
+  ["oysters",[90,"6 устриц без раковин"]],
+  ["pad_thai",[300,"1 тарелка"]],
+  ["paella",[240,"1 чашка"]],
+  ["pancakes",[180,"2 больших панкейка"]],
+  ["panna_cotta",[125,"1 десерт"]],
+  ["peking_duck",[140,"1 чашка мяса"]],
+  ["pho",[365,"1 миска"]],
+  ["pizza",[119,"1 кусок"]],
+  ["pork_chop",[120,"1 отбивная"]],
+  ["poutine",[250,"1 порция"]],
+  ["prime_rib",[240,"1 кусок"]],
+  ["pulled_pork_sandwich",[180,"1 сэндвич"]],
+  ["ramen",[365,"1 миска"]],
+  ["ravioli",[160,"1 чашка"]],
+  ["red_velvet_cake",[200,"1 кусок"]],
+  ["risotto",[250,"1 тарелка"]],
+  ["samosa",[100,"1 большая самоса"]],
+  ["sashimi",[105,"несколько ломтиков"]],
+  ["scallops",[90,"6 гребешков"]],
+  ["seaweed_salad",[100,"1 чашка"]],
+  ["shrimp_and_grits",[300,"1 порция"]],
+  ["spaghetti_bolognese",[298,"1 порция"]],
+  ["spaghetti_carbonara",[250,"1 чашка"]],
+  ["spring_rolls",[128,"2 рулетика"]],
+  ["steak",[240,"1 стейк"]],
+  ["strawberry_shortcake",[175,"1 кусок"]],
+  ["sushi",[180,"6 штук"]],
+  ["tacos",[210,"2 небольших тако"]],
+  ["takoyaki",[100,"4 штуки"]],
+  ["tiramisu",[175,"1 кусок"]],
+  ["tuna_tartare",[100,"1 порция"]],
+  ["waffles",[150,"2 средние вафли"]]
+]);
+
+function photoPortionHint(preset){
+const [grams,serving]=preset;
+return 'Типичная порция · '+serving+' · ≈ '+grams+' г';
+}
+
 const photoStatus=$('photoStatus'), photoMatches=$('photoMatches');
 let photoWorker, photoJob=0, photoTimer, multiScan;
 
@@ -1005,7 +1120,7 @@ return;
 }
 showPhotoStatus(predictions[0].score<.45 ?
 'Модель не уверена. Если нужного блюда нет, введи название вручную.' :
-'Выбери подходящий вариант, затем укажи вес порции.');
+'Выбери подходящий вариант и проверь предложенный вес.');
 for(const {label} of predictions){
 const {key,name}=photoDishLabel(label);
 const button=document.createElement('button');
@@ -1020,13 +1135,17 @@ $('barcodeStatus').textContent='';
 const form=foodForm.elements;
 const estimate=Object.hasOwn(foodEstimates,key)?foodEstimates[key]:null;
 form.name.value=name;
-form.grams.value='';
+const portion=photoPortions.get(key);
+const hint=$('photoPortionHint');
+form.grams.value=portion?.[0]??'';
+hint.hidden=!portion;
+hint.textContent=portion?photoPortionHint(portion):'';
 macroKeys.forEach((field,i)=>{form[field].value=estimate?estimate[i+1]:'';});
 $('foodEstimate').hidden=!estimate;
 if(estimate) $('foodEstimateLink').href=nutritionSource(estimate);
 updatePortion();
 photoMatches.replaceChildren();
-showPhotoStatus(estimate ? 'Примерные КБЖУ подставлены в форму.' :
+showPhotoStatus(estimate ? 'Проверь предложенный вес и КБЖУ.' :
   'Для этого блюда нет справочных КБЖУ. Введи их вручную.');
 form.grams.focus();
 };
@@ -1246,7 +1365,7 @@ return;
 }
 try{
 const worker=getPhotoWorker();
-multiScan={worker,regions,index:0,automatic,options:[]};
+multiScan={worker,regions,index:0,automatic,fillDraft:automatic&&!mealFields.size,options:[]};
 $('cancelPhoto').hidden=false;
 refreshScanButtons();
 showPhotoStatus('Готовлю распознавание блюд…');
@@ -1283,6 +1402,14 @@ if(seen.has(key)) return false;
 seen.add(key);
 return true;
 });
+if(scan.fillDraft&&options.length&&!mealFields.size){
+for(const option of options){
+const {key,name}=photoDishLabel(option.label);
+addMealDish(key,name);
+}
+showPhotoStatus('Подставил примерные порции. Проверь блюда и вес перед сохранением.');
+return;
+}
 showPhotoStatus(options.length ?
   (scan.automatic?'Сверь найденные варианты со снимком и добавь нужные.':'Выбери одно блюдо для выделенной области.') :
   'Других уверенных вариантов нет. Выдели блюдо на снимке или добавь его вручную.');
@@ -1306,12 +1433,14 @@ photoMatches.append(button);
 
 function addMealDish(key='',name=''){
 const estimate=Object.hasOwn(foodEstimates,key)?foodEstimates[key]:null;
+const preset=photoPortions.get(key);
 const card=document.createElement('fieldset');
 card.className='photo-dish';
 card.innerHTML=`
 <legend></legend>
 <label>Название<input name="dishName" required></label>
 <label>Вес порции, г<input type="number" name="grams" min="1" step="any" required></label>
+<p class="muted dish-portion-hint" hidden></p>
 <details${estimate?'':' open'}>
 <summary>КБЖУ на 100 г</summary>
 <label>Калории<input type="number" name="k" min="0" step="any" required></label>
@@ -1326,6 +1455,13 @@ const input=field=>card.querySelector('[name="'+field+'"]');
 const dish={key,name:input('dishName'),grams:input('grams'),per100:Object.fromEntries(macroKeys.map(field=>[field,input(field)])),summary:card.querySelector('.stat span')};
 card.querySelector('legend').textContent=name||'Блюдо';
 dish.name.value=name;
+const hint=card.querySelector('.dish-portion-hint');
+if(preset){
+dish.grams.value=preset[0];
+hint.textContent=photoPortionHint(preset);
+hint.hidden=false;
+}
+dish.grams.oninput=()=>{hint.hidden=true;};
 if(estimate){
 macroKeys.forEach((field,i)=>{dish.per100[field].value=estimate[i+1];});
 const source=document.createElement('a');
@@ -1342,6 +1478,7 @@ card.remove();
 updateMealTotal();
 };
 dish.name.oninput=()=>{
+hint.hidden=true;
 card.querySelector('legend').textContent=dish.name.value.trim()||'Блюдо';
 };
 mealFields.set(card,dish);
