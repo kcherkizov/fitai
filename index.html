@@ -122,8 +122,8 @@ a{color:#b5f542}
 <input type="file" id="foodPhoto" accept="image/*" hidden>
 <div id="multiPhotoPanel" hidden>
 <details id="plateCalibration" class="plate-controls">
-<summary>Оценить вес по тарелке</summary>
-<p class="muted">Сними еду прямо сверху. Тарелка и блюда должны быть на одной поверхности. Нужен внешний диаметр тарелки.</p>
+<summary>Масштаб и разметка тарелки</summary>
+<p class="muted">Лучше всего подходит снимок прямо сверху: круглая тарелка целиком в кадре, однотонный край отличается от фона. Укажи её внешний диаметр и проверь синюю линию.</p>
 <label for="plateDiameter">Диаметр тарелки, см</label>
 <input id="plateDiameter" type="number" min="5" max="60" step="any" inputmode="decimal" placeholder="Например, 26">
 <button id="markPlate" type="button" class="secondary full" disabled>Отметить диаметр на фото</button>
@@ -326,6 +326,7 @@ a{color:#b5f542}
 <button data-page="profile" onclick="show('profile')"><span>⚙</span>Профиль</button>
 </nav>
 
+<script src="./photo-geometry.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const localDate=()=>{
@@ -1273,7 +1274,7 @@ const mealCanvas=$('mealImage'), photoMealForm=$('photoMealForm'), photoDishes=$
 const mealMode=$('multiPhotoMode');
 const mealFields=new Map();
 let mealImage, selection, corner, pointerStart;
-let plateLine, referenceStart, marking, markedArea;
+let plateLine, referenceStart, marking, markedArea, photoGeometry;
 const plateDiameter=$('plateDiameter');
 const plateStatus=$('plateStatus');
 
@@ -1284,6 +1285,7 @@ const busy=!$('cancelPhoto').hidden;
 $('scanAllDishes').disabled=!mealImage||busy||!!marking;
 $('scanDishArea').disabled=!selection||busy||!!marking;
 $('markPlate').disabled=!mealImage||busy||!!marking||!validPlateDiameter();
+$('markPlate').textContent=plateLine?'Уточнить края тарелки':'Отметить диаметр на фото';
 $('cancelMarking').hidden=!marking;
 for(const dish of mealFields.values()) refreshPhotoWeight(dish);
 }
@@ -1296,6 +1298,15 @@ context.fillStyle='#b5f542';
 context.lineWidth=3;
 const area=marking?.dish&&selection?selection:markedArea;
 if(selection&&selection!==area) context.strokeRect(selection.x,selection.y,selection.width,selection.height);
+const assigned=Array.from(mealFields.values());
+context.setLineDash([6,4]);
+for(const box of photoGeometry?.dishes||[]){
+if(!assigned.some(dish=>dish.detectedBounds===box)) drawDishBoundary(context,box);
+}
+for(const dish of assigned){
+if(dish.bounds&&dish.bounds!==area) drawDishBoundary(context,dish.bounds);
+}
+context.setLineDash([]);
 if(corner) context.fillRect(corner.x-3,corner.y-3,6,6);
 if(plateLine){
 context.strokeStyle='#60a5fa';
@@ -1308,21 +1319,23 @@ if(referenceStart){
 context.fillStyle='#60a5fa';
 context.fillRect(referenceStart.x-3,referenceStart.y-3,6,6);
 }
-if(area){
+if(area) drawDishBoundary(context,area);
+refreshScanButtons();
+}
+
+function drawDishBoundary(context,area){
 context.strokeStyle='#b5f542';
 context.beginPath();
 context.ellipse(area.x+area.width/2,area.y+area.height/2,area.width/2,area.height/2,0,0,2*Math.PI);
 context.stroke();
 }
-refreshScanButtons();
-}
 
 function resetPhotoScale(){
-plateLine=referenceStart=marking=markedArea=null;
+plateLine=referenceStart=marking=markedArea=photoGeometry=null;
 plateDiameter.value='';
 $('plateCalibration').open=false;
 showPlateStatus('');
-for(const dish of mealFields.values()) dish.bounds=null;
+for(const dish of mealFields.values()) dish.bounds=dish.detectedBounds=null;
 }
 
 function clearMealImage(){
@@ -1340,6 +1353,17 @@ resetPhotoScale();
 mealCanvas.width=image.width;
 mealCanvas.height=image.height;
 $('multiPhotoPanel').hidden=false;
+photoGeometry=typeof detectMealGeometry==='function'?detectMealGeometry(image):null;
+const plate=photoGeometry?.plate;
+if(plate){
+plateLine={a:{x:plate.x-plate.radius,y:plate.y},b:{x:plate.x+plate.radius,y:plate.y}};
+$('plateCalibration').open=true;
+showPlateStatus(photoGeometry.dishes.length ?
+  'Тарелка и области еды отмечены. Введи диаметр и проверь разметку.' :
+  'Край тарелки найден. Введи диаметр. Области блюд можно выделить вручную.');
+}else{
+showPlateStatus('Контур тарелки не найден. Задай диаметр и отметь её края вручную.');
+}
 drawMealSelection();
 }
 
@@ -1470,11 +1494,12 @@ function refreshPhotoWeight(dish){
 const ready=!!plateLine&&validPlateDiameter();
 const grams=estimateDishWeight(dish);
 dish.weightBox.hidden=!mealImage;
+dish.mark.textContent=dish.bounds?'Уточнить область блюда':'Выделить блюдо на фото';
 dish.mark.disabled=!ready||!$('cancelPhoto').hidden||!!marking;
 dish.apply.disabled=grams===null||!!marking;
 dish.measureNote.textContent=ready ?
-  'Отметь область еды, затем уточни среднюю высоту и плотность. По одному виду сверху их можно только предположить.' :
-  'Сначала задай диаметр и отметь края тарелки над снимком.';
+  'Проверь выделенную область, среднюю высоту и плотность. По виду сверху высота и плотность остаются оценками.' :
+  'Укажи диаметр и проверь линию на фото.';
 dish.weightOutput.textContent=grams!==null ?
   'По фото · примерно '+portionNumber.format(grams)+' г' :
   (dish.bounds&&ready?'Проверь среднюю высоту и разметку.':'');
@@ -1506,6 +1531,14 @@ plateDiameter.oninput=refreshScanButtons;
 $('cancelMarking').onclick=cancelMeasurement;
 
 function mealRegions(width,height){
+if(photoGeometry?.dishes.length){
+return photoGeometry.dishes.map((bounds,i)=>{
+const margin=Math.round(Math.max(bounds.width,bounds.height)*.12);
+const x=Math.max(0,bounds.x-margin),y=Math.max(0,bounds.y-margin);
+return {x,y,width:Math.min(width,bounds.x+bounds.width+margin)-x,
+  height:Math.min(height,bounds.y+bounds.height+margin)-y,bounds,position:'область '+(i+1)};
+});
+}
 const midX=Math.floor(width/2),midY=Math.floor(height/2);
 return [
   {x:0,y:0,width:midX,height,position:'слева'},
@@ -1551,7 +1584,7 @@ const scan=multiScan;
 const region=scan.regions[scan.index];
 if(scan.automatic){
 const best=predictions[0];
-if(best?.score>=.4) scan.options.push({...best,region});
+if(best?.score>=(region.bounds ? .22 : .4)) scan.options.push({...best,region});
 }else{
 scan.options=predictions.map(prediction=>({...prediction,region}));
 }
@@ -1566,7 +1599,8 @@ showMealOptions(scan);
 
 function showMealOptions(scan){
 const seen=new Set(scan.automatic?Array.from(mealFields.values(),dish=>dish.key):[]);
-const options=scan.options.sort((a,b)=>b.score-a.score).filter(({label})=>{
+const options=scan.options.sort((a,b)=>b.score-a.score).filter(({label,region})=>{
+if(region.bounds) return !Array.from(mealFields.values()).some(dish=>dish.detectedBounds===region.bounds);
 const {key}=photoDishLabel(label);
 if(seen.has(key)) return false;
 seen.add(key);
@@ -1575,9 +1609,9 @@ return true;
 if(scan.fillDraft&&options.length&&!mealFields.size){
 for(const option of options){
 const {key,name}=photoDishLabel(option.label);
-addMealDish(key,name);
+addMealDish(key,name,option.region?.bounds);
 }
-showPhotoStatus('Подставил примерные порции. Проверь блюда и вес перед сохранением.');
+showPhotoStatus('Проверь блюда, их области и предложенный вес перед сохранением.');
 return;
 }
 showPhotoStatus(options.length ?
@@ -1592,7 +1626,7 @@ button.textContent=scan.automatic?name+' · '+option.region.position:name;
 button.onclick=()=>{
 if(scan.automatic) button.remove();
 else photoMatches.replaceChildren();
-addMealDish(key,name);
+addMealDish(key,name,option.region.bounds);
 showPhotoStatus(photoMatches.childElementCount ?
   'Можно добавить другие блюда из списка.' :
   'Укажи вес или выдели следующее блюдо на фото.');
@@ -1601,7 +1635,7 @@ photoMatches.append(button);
 }
 }
 
-function addMealDish(key='',name=''){
+function addMealDish(key='',name='',bounds=null){
 const estimate=Object.hasOwn(foodEstimates,key)?foodEstimates[key]:null;
 const preset=photoPortions.get(key);
 const card=document.createElement('fieldset');
@@ -1638,7 +1672,7 @@ card.innerHTML=`
 <div class="stat"><span class="muted"></span><button type="button" class="del">Убрать</button></div>`;
 const input=field=>card.querySelector('[name="'+field+'"]');
 const dish={
-key,name:input('dishName'),grams:input('grams'),per100:Object.fromEntries(macroKeys.map(field=>[field,input(field)])),
+key,bounds,detectedBounds:bounds,name:input('dishName'),grams:input('grams'),per100:Object.fromEntries(macroKeys.map(field=>[field,input(field)])),
 summary:card.querySelector('.stat span'),weightBox:card.querySelector('.weight-controls'),
 mark:card.querySelector('.mark-dish'),apply:card.querySelector('.apply-photo-weight'),
 height:input('dishHeight'),density:input('dishDensity'),weightOutput:card.querySelector('.dish-photo-weight'),
@@ -1669,6 +1703,7 @@ card.querySelector('.del').onclick=()=>{
 if(marking?.dish===dish) cancelMeasurement();
 mealFields.delete(card);
 card.remove();
+if(mealImage) drawMealSelection();
 updateMealTotal();
 };
 dish.name.oninput=()=>{
@@ -1677,7 +1712,8 @@ card.querySelector('legend').textContent=dish.name.value.trim()||'Блюдо';
 };
 mealFields.set(card,dish);
 photoDishes.append(card);
-refreshPhotoWeight(dish);
+if(mealImage) drawMealSelection();
+else refreshPhotoWeight(dish);
 $('photoMealMessage').hidden=true;
 updateMealTotal();
 }
