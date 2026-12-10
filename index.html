@@ -1613,8 +1613,13 @@ if(weighHistoryUndo?.key===key){
 const undo=document.createElement('button');
 undo.type='button';
 undo.className='secondary full';
-undo.textContent='Вернуть удалённое';
-undo.onclick=()=>save(weighHistoryUndo.samples);
+const history=weighHistoryUndo;
+undo.textContent=history.replacement?'Отменить исправление':'Вернуть удалённое';
+undo.onclick=()=>{
+if(!writeWeighHistory(key,history.samples,null,history.replacement)){
+status.textContent='Не удалось отменить изменение на устройстве.';
+}
+};
 container.append(undo);
 }
 for(let i=samples.length-1;i>=0;i--){
@@ -1690,7 +1695,8 @@ return;
 const sample={...previous,actual:field.valueAsNumber};
 const next=[...samples];
 next[index]=sample;
-if(!writeWeighHistory(key,next,null,{previous,sample})){
+const undo={key,samples,replacement:{previous:sample,sample:previous}};
+if(!writeWeighHistory(key,next,undo,{previous,sample})){
 status.textContent='Не удалось сохранить вес на устройстве.';
 }
 };
