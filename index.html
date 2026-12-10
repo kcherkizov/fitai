@@ -68,6 +68,7 @@ a{color:#b5f542}
 #mealImage{scroll-margin-top:12px}
 .photo-dish .weight-controls{border-top:1px solid #3a443a;padding-top:8px}
 .photo-dish .weight-controls input,.photo-dish .weight-controls select{margin-bottom:0}
+.photo-dish .weight-calibration{margin-top:12px;padding-top:8px;border-top:1px solid #3a443a}
 </style>
 </head>
 <body>
@@ -678,7 +679,8 @@ function validBackup(x){
 if(!isObject(x)||!isObject(x.days)||!isObject(x.profile)) return false;
 const p=x.profile;
 if(typeof p.name!=='string'||!numeric(p,['k','p','f','c','water'],1)||
-(p.adult!==undefined&&!validAdult(p.adult))) return false;
+(p.adult!==undefined&&!validAdult(p.adult))||
+(p.photoWeightCalibration!==undefined&&!validPhotoCalibration(p.photoWeightCalibration))) return false;
 const food=e=>isObject(e)&&typeof e.name==='string'&&typeof e.meal==='string'&&
 numeric(e,['grams'],1)&&numeric(e,['k','p','f','c'],0);
 const gym=e=>isObject(e)&&typeof e.name==='string'&&typeof e.muscle==='string'&&
@@ -708,6 +710,7 @@ try{localStorage.setItem('fitai_v1',JSON.stringify(restored));}
 catch{throw new Error('Не удалось записать копию. Текущие данные сохранены.');}
 db=restored;
 loadProfile();
+refreshScanButtons();
 render();
 status.textContent='Данные восстановлены.';
 }catch(error){
@@ -1437,12 +1440,16 @@ function lineLength(a,b){
 return Math.hypot(b.x-a.x,b.y-a.y);
 }
 
-function photoWeightGrams(area,diameter,referencePixels,height,density){
+function unadjustedPhotoWeight(area,diameter,referencePixels,height,density){
 if(!area||!between(diameter,5,60)||!between(referencePixels,20)||
 !between(height,.2,30)||!between(density,.45,1)||area.width<12||area.height<12) return null;
 const cmPerPixel=diameter/referencePixels;
 const cm2=Math.PI*(area.width*cmPerPixel/2)*(area.height*cmPerPixel/2);
 const grams=cm2*height*density;
+return between(grams,1,10000)?grams:null;
+}
+
+function photoWeightGrams(grams){
 if(!between(grams,1,10000)) return null;
 return grams<20?Math.round(grams):Math.round(grams/5)*5;
 }
@@ -1483,11 +1490,56 @@ showPlateStatus('Масштаб задан. В карточке блюда от�
 drawMealSelection();
 }
 
-function estimateDishWeight(dish){
-return plateLine?photoWeightGrams(
+function baseDishWeight(dish){
+return plateLine?unadjustedPhotoWeight(
   dish.bounds,plateDiameter.valueAsNumber,lineLength(plateLine.a,plateLine.b),
   dish.height.valueAsNumber,Number(dish.density.value)
 ):null;
+}
+
+function validPhotoCalibration(calibrations){
+return isObject(calibrations)&&Object.entries(calibrations).every(([key,factor])=>
+  foodNames.has(key)&&between(factor,.0001,10000));
+}
+
+function dishCalibration(dish){
+const factor=db.profile.photoWeightCalibration?.[dish.key];
+return between(factor,.0001,10000)?factor:null;
+}
+
+function estimateDishWeight(dish){
+const base=baseDishWeight(dish);
+return base===null?null:photoWeightGrams(base*(dishCalibration(dish)??1));
+}
+
+function refreshDishCalibration(dish){
+const known=foodNames.has(dish.key);
+const measured=dish.actualWeight.valueAsNumber;
+const factor=dishCalibration(dish);
+const reading=baseDishWeight(dish);
+dish.calibrationBox.hidden=!known;
+dish.rememberWeight.disabled=!known||reading===null||!!marking||!between(measured,1,10000);
+dish.forgetWeight.hidden=factor===null;
+dish.forgetWeight.disabled=!!marking;
+dish.calibrationLabel.textContent=known?'Поправка для «'+foodNames.get(dish.key)+'». '+
+  (factor===null?'Сохрани фактический вес, когда готова разметка блюда.':
+  'Личная поправка применяется к следующим оценкам по фото.'):'';
+}
+
+function storeDishCalibration(dish,factor){
+const calibration={...db.profile.photoWeightCalibration};
+if(factor===null) delete calibration[dish.key];
+else calibration[dish.key]=factor;
+const next={...db,profile:{...db.profile,photoWeightCalibration:calibration}};
+try{
+localStorage.setItem('fitai_v1',JSON.stringify(next));
+}catch{
+dish.calibrationStatus.textContent='Не удалось сохранить поправку на устройстве.';
+return false;
+}
+db=next;
+for(const item of mealFields.values()) refreshPhotoWeight(item);
+return true;
 }
 
 function refreshPhotoWeight(dish){
@@ -1501,8 +1553,10 @@ dish.measureNote.textContent=ready ?
   'Проверь выделенную область, среднюю высоту и плотность. По виду сверху высота и плотность остаются оценками.' :
   'Укажи диаметр и проверь линию на фото.';
 dish.weightOutput.textContent=grams!==null ?
-  'По фото · примерно '+portionNumber.format(grams)+' г' :
-  (dish.bounds&&ready?'Проверь среднюю высоту и разметку.':'');
+  'По фото · примерно '+portionNumber.format(grams)+' г'+
+  (dishCalibration(dish)===null?'':' · с личной поправкой') :
+  (dish.bounds&&ready?'Проверь среднюю высоту, разметку и поправку веса.':'');
+refreshDishCalibration(dish);
 }
 
 function setupDishPhotoWeight(dish){
@@ -1516,6 +1570,29 @@ focusMealPhoto();
 drawMealSelection();
 };
 dish.height.oninput=dish.density.onchange=()=>refreshPhotoWeight(dish);
+dish.actualWeight.oninput=()=>{
+dish.calibrationStatus.textContent='';
+refreshDishCalibration(dish);
+};
+dish.rememberWeight.onclick=()=>{
+if(dish.rememberWeight.disabled) return;
+const reading=baseDishWeight(dish);
+const measured=dish.actualWeight.valueAsNumber;
+if(reading===null||!between(measured,1,10000)||!foodNames.has(dish.key)) return;
+// Always compare the scale reading with the original estimate, not the adjusted result.
+if(!storeDishCalibration(dish,measured/reading)) return;
+dish.grams.value=measured;
+dish.hint.textContent='Вес с кухонных весов · '+portionNumber.format(measured)+' г';
+dish.hint.hidden=false;
+dish.actualWeight.value='';
+dish.calibrationStatus.textContent='Поправка сохранена на устройстве.';
+refreshDishCalibration(dish);
+updateMealTotal();
+};
+dish.forgetWeight.onclick=()=>{
+if(dish.forgetWeight.disabled||dishCalibration(dish)===null||!foodNames.has(dish.key)) return;
+if(storeDishCalibration(dish,null)) dish.calibrationStatus.textContent='Поправка сброшена.';
+};
 dish.apply.onclick=()=>{
 const grams=estimateDishWeight(dish);
 if(grams===null||marking) return;
@@ -1659,6 +1736,13 @@ card.innerHTML=`
 </div>
 <output class="muted dish-photo-weight" role="status"></output>
 <button type="button" class="secondary full apply-photo-weight" disabled>Подставить оценку веса</button>
+<div class="weight-calibration" hidden>
+<p class="muted calibration-label"></p>
+<label>Фактический вес с кухонных весов, г<input type="number" name="actualDishWeight" min="1" max="10000" inputmode="decimal" step="any"></label>
+<button type="button" class="secondary full remember-photo-weight" disabled>Запомнить поправку для блюда</button>
+<button type="button" class="secondary full forget-photo-weight" hidden>Сбросить поправку для блюда</button>
+<output class="muted calibration-status" role="status"></output>
+</div>
 </details>
 <details${estimate?'':' open'}>
 <summary>КБЖУ на 100 г</summary>
@@ -1676,7 +1760,10 @@ key,bounds,detectedBounds:bounds,name:input('dishName'),grams:input('grams'),per
 summary:card.querySelector('.stat span'),weightBox:card.querySelector('.weight-controls'),
 mark:card.querySelector('.mark-dish'),apply:card.querySelector('.apply-photo-weight'),
 height:input('dishHeight'),density:input('dishDensity'),weightOutput:card.querySelector('.dish-photo-weight'),
-measureNote:card.querySelector('.dish-measure-note')
+measureNote:card.querySelector('.dish-measure-note'),
+calibrationBox:card.querySelector('.weight-calibration'),calibrationLabel:card.querySelector('.calibration-label'),
+actualWeight:input('actualDishWeight'),rememberWeight:card.querySelector('.remember-photo-weight'),
+forgetWeight:card.querySelector('.forget-photo-weight'),calibrationStatus:card.querySelector('.calibration-status')
 };
 setupDishPhotoWeight(dish);
 card.querySelector('legend').textContent=name||'Блюдо';
