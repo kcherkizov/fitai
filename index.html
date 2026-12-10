@@ -53,6 +53,16 @@ a{color:#b5f542}
 .photo-actions button{margin-top:5px}
 .photo-match{text-align:left}
 .portion-total{display:block;margin:10px 0 2px;padding:10px 12px;border-radius:13px;background:#292f29;font-size:14px;line-height:1.5}
+.photo-mode{display:flex;align-items:center;gap:8px;font-size:15px}
+.photo-mode input{width:auto;accent-color:#b5f542}
+#mealImage{display:block;width:100%;height:auto;max-width:512px;margin:12px auto 0;border-radius:13px;touch-action:none;background:#101210}
+.photo-dish{margin:10px 0;padding:12px;border:1px solid #3a443a;border-radius:13px;min-width:0}
+.photo-dish legend{padding:0 6px;max-width:100%;overflow-wrap:anywhere}
+.photo-dish details{margin:8px 0}
+.photo-dish .stat{gap:8px;align-items:center}
+.photo-dish .row{flex-wrap:wrap}
+.photo-dish .row>*{flex:1 1 92px}
+.photo-dish .stat span{flex:1}
 </style>
 </head>
 <body>
@@ -97,16 +107,35 @@ a{color:#b5f542}
 <h2>Питание</h2>
 <div class="card">
 <h3>Еда по фото</h3>
-<p class="muted">Сфотографируй одно блюдо или выбери снимок. Фото обрабатывается на устройстве. При первом запуске браузер скачает модель (~60 МБ).</p>
+<p class="muted">Сделай снимок или выбери фото еды. Фото обрабатывается на устройстве. При первом запуске браузер скачает модель (~60 МБ).</p>
+<label class="photo-mode"><input type="checkbox" id="multiPhotoMode"> Несколько блюд на одном фото</label>
 <div class="row photo-actions">
 <button type="button" class="secondary" data-photo-input="foodCamera">Сделать фото</button>
 <button type="button" class="secondary" data-photo-input="foodPhoto">Выбрать фото</button>
 </div>
 <input type="file" id="foodCamera" accept="image/*" capture="environment" hidden>
 <input type="file" id="foodPhoto" accept="image/*" hidden>
+<div id="multiPhotoPanel" hidden>
+<canvas id="mealImage" aria-label="Фото с выделенной областью"></canvas>
+<p class="muted">Подтверди предложенные блюда. Чтобы найти пропущенное, нажми на два противоположных угла области вокруг блюда или обведи его пальцем.</p>
+<div class="row photo-actions">
+<button type="button" class="secondary" id="scanAllDishes">Найти блюда</button>
+<button type="button" class="secondary" id="scanDishArea" disabled>Распознать область</button>
+</div>
+<button type="button" class="secondary full" id="addPhotoDishManually">Добавить блюдо вручную</button>
+</div>
 <p id="photoStatus" class="muted" role="status" hidden></p>
 <div id="photoMatches"></div>
 <button type="button" id="cancelPhoto" class="secondary full" hidden>Отменить</button>
+<form id="photoMealForm" hidden>
+<h4>Блюда с фото</h4>
+<div id="photoDishes"></div>
+<label for="photoMealType">Приём пищи для всех блюд</label>
+<select id="photoMealType"></select>
+<output class="portion-total" id="photoMealTotal" role="status"></output>
+<button id="savePhotoMeal" class="full" disabled>Сохранить блюда в дневник</button>
+</form>
+<p id="photoMealMessage" class="muted" role="status" hidden></p>
 </div>
 <div class="card">
 <h3>Найти по штрихкоду</h3>
@@ -412,13 +441,17 @@ return macroKeys.every(key=>Number.isFinite(values[key]))?values:null;
 
 const portionNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 
+function formatNutrition(total){
+return portionNumber.format(total.k)+' ккал · Б '+portionNumber.format(total.p)+
+  ' г · Ж '+portionNumber.format(total.f)+' г · У '+portionNumber.format(total.c)+' г';
+}
+
 function updatePortion(){
 const fields=foodForm.elements;
 const per100=Object.fromEntries(macroKeys.map(key=>[key,fields[key].valueAsNumber]));
 const total=portionValues(fields.grams.valueAsNumber,per100);
 $('portionTotal').textContent=total ?
-  'На порцию · '+portionNumber.format(total.k)+' ккал · Б '+portionNumber.format(total.p)+
-  ' г · Ж '+portionNumber.format(total.f)+' г · У '+portionNumber.format(total.c)+' г' :
+  'На порцию · '+formatNutrition(total) :
   'Укажи вес порции и КБЖУ на 100 г, чтобы увидеть расчёт.';
 }
 
@@ -925,7 +958,7 @@ const foodEstimates={
   waffles: [2708325, 373, 8.7, 18.8, 41.5]
 };
 const photoStatus=$('photoStatus'), photoMatches=$('photoMatches');
-let photoWorker, photoJob=0, photoTimer;
+let photoWorker, photoJob=0, photoTimer, multiScan;
 
 function showPhotoStatus(message){
 photoStatus.textContent=message;
@@ -935,6 +968,8 @@ photoStatus.hidden=!message;
 function endPhotoJob(){
 clearTimeout(photoTimer);
 $('cancelPhoto').hidden=true;
+multiScan=null;
+refreshScanButtons();
 }
 
 function cancelPhoto(message=''){
@@ -947,7 +982,21 @@ showPhotoStatus(message);
 }
 
 $('cancelPhoto').onclick=()=>cancelPhoto('Распознавание отменено.');
-window.addEventListener('pagehide',()=>cancelPhoto());
+window.addEventListener('pagehide',()=>{
+cancelPhoto();
+clearMealImage();
+});
+
+function photoDishLabel(label){
+const key=label.toLowerCase().replaceAll(' ','_');
+return {key,name:foodNames.get(key)||label.replaceAll('_',' ')};
+}
+
+function nutritionSource(estimate){
+const source=estimate[0];
+return typeof source==='number' ?
+  'https://fdc.nal.usda.gov/fdc-app.html#/food-details/'+source+'/nutrients' : source;
+}
 
 function showPhotoOptions(predictions){
 if(!predictions.length){
@@ -958,8 +1007,7 @@ showPhotoStatus(predictions[0].score<.45 ?
 'Модель не уверена. Если нужного блюда нет, введи название вручную.' :
 'Выбери подходящий вариант, затем укажи вес порции.');
 for(const {label} of predictions){
-const key=label.toLowerCase().replaceAll(' ','_');
-const name=foodNames.get(key)||label.replaceAll('_',' ');
+const {key,name}=photoDishLabel(label);
 const button=document.createElement('button');
 button.type='button';
 button.className='secondary full photo-match';
@@ -975,11 +1023,7 @@ form.name.value=name;
 form.grams.value='';
 macroKeys.forEach((field,i)=>{form[field].value=estimate?estimate[i+1]:'';});
 $('foodEstimate').hidden=!estimate;
-if(estimate){
-const source=estimate[0];
-$('foodEstimateLink').href=typeof source==='number' ?
-  'https://fdc.nal.usda.gov/fdc-app.html#/food-details/'+source+'/nutrients' : source;
-}
+if(estimate) $('foodEstimateLink').href=nutritionSource(estimate);
 updatePortion();
 photoMatches.replaceChildren();
 showPhotoStatus(estimate ? 'Примерные КБЖУ подставлены в форму.' :
@@ -1000,10 +1044,16 @@ showPhotoStatus(Number.isFinite(data.progress) ?
   'Скачиваю модель… '+Math.round(data.progress)+'%' :
   'Загружаю модель и готовлю распознавание…');
 }else if(data.status==='running'){
-showPhotoStatus('Распознаю блюдо на устройстве…');
+showPhotoStatus(multiScan ?
+  'Распознаю область '+(multiScan.index+1)+' из '+multiScan.regions.length+'…' :
+  'Распознаю блюдо на устройстве…');
 }else if(data.status==='done'){
+if(multiScan){
+receiveDishPredictions(data.predictions);
+}else{
 endPhotoJob();
 showPhotoOptions(data.predictions);
+}
 }else{
 cancelPhoto('Распознавание недоступно. Проверь интернет для загрузки модели или введи блюдо вручную.');
 }
@@ -1035,6 +1085,7 @@ URL.revokeObjectURL(url);
 
 async function analyzePhoto(file){
 if(!$('cancelPhoto').hidden) cancelPhoto();
+const useMulti=$('multiPhotoMode').checked;
 const job=++photoJob;
 photoMatches.replaceChildren();
 if(file.size>20*1024*1024){
@@ -1055,6 +1106,14 @@ showPhotoStatus('Не удалось открыть фото. Попробуй J
 return;
 }
 if(photoJob!==job) return;
+if(useMulti){
+$('photoMealMessage').hidden=true;
+updateMealTotal();
+showMealImage(image);
+endPhotoJob();
+startMultiScan(true);
+return;
+}
 try{
 const worker=getPhotoWorker();
 showPhotoStatus('Готовлю распознавание…');
@@ -1075,6 +1134,294 @@ e.target.value='';
 if(file) analyzePhoto(file);
 };
 }
+
+
+const mealCanvas=$('mealImage'), photoMealForm=$('photoMealForm'), photoDishes=$('photoDishes');
+const mealMode=$('multiPhotoMode');
+const mealFields=new Map();
+let mealImage, selection, corner, pointerStart;
+
+$('photoMealType').replaceChildren(...Array.from(foodForm.elements.meal.options,option=>option.cloneNode(true)));
+
+function refreshScanButtons(){
+const busy=!$('cancelPhoto').hidden;
+$('scanAllDishes').disabled=!mealImage||busy;
+$('scanDishArea').disabled=!selection||busy;
+}
+
+function drawMealSelection(){
+const context=mealCanvas.getContext('2d',{alpha:false});
+context.putImageData(mealImage,0,0);
+context.strokeStyle='#b5f542';
+context.fillStyle='#b5f542';
+context.lineWidth=3;
+if(selection) context.strokeRect(selection.x,selection.y,selection.width,selection.height);
+if(corner) context.fillRect(corner.x-3,corner.y-3,6,6);
+refreshScanButtons();
+}
+
+function clearMealImage(){
+mealImage=selection=corner=pointerStart=null;
+mealCanvas.width=mealCanvas.height=1;
+$('multiPhotoPanel').hidden=true;
+refreshScanButtons();
+}
+
+function showMealImage(image){
+mealImage=image;
+selection=corner=pointerStart=null;
+mealCanvas.width=image.width;
+mealCanvas.height=image.height;
+$('multiPhotoPanel').hidden=false;
+drawMealSelection();
+}
+
+function canvasPoint(event){
+const rect=mealCanvas.getBoundingClientRect();
+return {
+  x:Math.max(0,Math.min(mealCanvas.width,Math.round((event.clientX-rect.left)*mealCanvas.width/rect.width))),
+  y:Math.max(0,Math.min(mealCanvas.height,Math.round((event.clientY-rect.top)*mealCanvas.height/rect.height)))
+};
+}
+
+function dishRectangle(a,b){
+return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)};
+}
+
+mealCanvas.onpointerdown=event=>{
+if(!mealImage||!$('cancelPhoto').hidden||!event.isPrimary||event.button!==0) return;
+pointerStart=canvasPoint(event);
+mealCanvas.setPointerCapture(event.pointerId);
+};
+mealCanvas.onpointermove=event=>{
+if(!pointerStart||!event.isPrimary) return;
+const rect=dishRectangle(pointerStart,canvasPoint(event));
+if(rect.width<12||rect.height<12) return;
+corner=null;
+selection=rect;
+drawMealSelection();
+};
+mealCanvas.onpointerup=event=>{
+if(!pointerStart||!event.isPrimary) return;
+const end=canvasPoint(event);
+const drag=dishRectangle(pointerStart,end);
+const box=drag.width>=12&&drag.height>=12?drag:corner&&dishRectangle(corner,end);
+pointerStart=null;
+selection=box&&box.width>=12&&box.height>=12?box:null;
+corner=selection?null:end;
+photoMatches.replaceChildren();
+drawMealSelection();
+};
+mealCanvas.onpointercancel=()=>{
+pointerStart=null;
+};
+
+function mealRegions(width,height){
+const midX=Math.floor(width/2),midY=Math.floor(height/2);
+return [
+  {x:0,y:0,width:midX,height,position:'слева'},
+  {x:midX,y:0,width:width-midX,height,position:'справа'},
+  {x:0,y:0,width,height:midY,position:'сверху'},
+  {x:0,y:midY,width,height:height-midY,position:'снизу'}
+].filter(region=>region.width>=12&&region.height>=12);
+}
+
+function sendDishCrop(scan){
+const {x,y,width,height}=scan.regions[scan.index];
+const pixels=new Uint8ClampedArray(width*height*4);
+for(let row=0;row<height;row++){
+const from=((y+row)*mealImage.width+x)*4;
+pixels.set(mealImage.data.subarray(from,from+width*4),row*width*4);
+}
+scan.worker.postMessage({job:++photoJob,width,height,pixels},[pixels.buffer]);
+}
+
+function startMultiScan(automatic){
+if(!mealImage||!$('cancelPhoto').hidden||(!automatic&&!selection)) return;
+photoMatches.replaceChildren();
+const regions=automatic?mealRegions(mealImage.width,mealImage.height):[selection];
+if(!regions.length){
+showPhotoStatus('Снимок слишком мал. Выбери другое фото.');
+return;
+}
+try{
+const worker=getPhotoWorker();
+multiScan={worker,regions,index:0,automatic,options:[]};
+$('cancelPhoto').hidden=false;
+refreshScanButtons();
+showPhotoStatus('Готовлю распознавание блюд…');
+photoTimer=setTimeout(()=>cancelPhoto('Распознавание заняло слишком много времени. Попробуй ещё раз.'),180000);
+sendDishCrop(multiScan);
+}catch{
+cancelPhoto('Не удалось запустить модель. Попробуй ещё раз или добавь блюдо вручную.');
+}
+}
+
+function receiveDishPredictions(predictions){
+const scan=multiScan;
+const region=scan.regions[scan.index];
+if(scan.automatic){
+const best=predictions[0];
+if(best?.score>=.4) scan.options.push({...best,region});
+}else{
+scan.options=predictions.map(prediction=>({...prediction,region}));
+}
+scan.index++;
+if(scan.index<scan.regions.length){
+sendDishCrop(scan);
+return;
+}
+endPhotoJob();
+showMealOptions(scan);
+}
+
+function showMealOptions(scan){
+const seen=new Set(scan.automatic?Array.from(mealFields.values(),dish=>dish.key):[]);
+const options=scan.options.sort((a,b)=>b.score-a.score).filter(({label})=>{
+const {key}=photoDishLabel(label);
+if(seen.has(key)) return false;
+seen.add(key);
+return true;
+});
+showPhotoStatus(options.length ?
+  (scan.automatic?'Сверь найденные варианты со снимком и добавь нужные.':'Выбери одно блюдо для выделенной области.') :
+  'Других уверенных вариантов нет. Выдели блюдо на снимке или добавь его вручную.');
+for(const option of options){
+const {key,name}=photoDishLabel(option.label);
+const button=document.createElement('button');
+button.type='button';
+button.className='secondary full photo-match';
+button.textContent=scan.automatic?name+' · '+option.region.position:name;
+button.onclick=()=>{
+if(scan.automatic) button.remove();
+else photoMatches.replaceChildren();
+addMealDish(key,name);
+showPhotoStatus(photoMatches.childElementCount ?
+  'Можно добавить другие блюда из списка.' :
+  'Укажи вес или выдели следующее блюдо на фото.');
+};
+photoMatches.append(button);
+}
+}
+
+function addMealDish(key='',name=''){
+const estimate=Object.hasOwn(foodEstimates,key)?foodEstimates[key]:null;
+const card=document.createElement('fieldset');
+card.className='photo-dish';
+card.innerHTML=`
+<legend></legend>
+<label>Название<input name="dishName" required></label>
+<label>Вес порции, г<input type="number" name="grams" min="1" step="any" required></label>
+<details${estimate?'':' open'}>
+<summary>КБЖУ на 100 г</summary>
+<label>Калории<input type="number" name="k" min="0" step="any" required></label>
+<div class="row">
+<label>Белки, г<input type="number" name="p" min="0" step="any" required></label>
+<label>Жиры, г<input type="number" name="f" min="0" step="any" required></label>
+<label>Углеводы, г<input type="number" name="c" min="0" step="any" required></label>
+</div>
+</details>
+<div class="stat"><span class="muted"></span><button type="button" class="del">Убрать</button></div>`;
+const input=field=>card.querySelector('[name="'+field+'"]');
+const dish={key,name:input('dishName'),grams:input('grams'),per100:Object.fromEntries(macroKeys.map(field=>[field,input(field)])),summary:card.querySelector('.stat span')};
+card.querySelector('legend').textContent=name||'Блюдо';
+dish.name.value=name;
+if(estimate){
+macroKeys.forEach((field,i)=>{dish.per100[field].value=estimate[i+1];});
+const source=document.createElement('a');
+source.className='muted';
+source.textContent='Справочный пример';
+source.href=nutritionSource(estimate);
+source.target='_blank';
+source.rel='noopener noreferrer';
+card.querySelector('details').append(source);
+}
+card.querySelector('button').onclick=()=>{
+mealFields.delete(card);
+card.remove();
+updateMealTotal();
+};
+dish.name.oninput=()=>{
+card.querySelector('legend').textContent=dish.name.value.trim()||'Блюдо';
+};
+mealFields.set(card,dish);
+photoDishes.append(card);
+$('photoMealMessage').hidden=true;
+updateMealTotal();
+}
+
+function dishPortion(dish){
+return portionValues(dish.grams.valueAsNumber,Object.fromEntries(
+  macroKeys.map(key=>[key,dish.per100[key].valueAsNumber])
+));
+}
+
+function sumDishPortions(portions){
+const sum={k:0,p:0,f:0,c:0};
+for(const portion of portions){
+if(!portion) return null;
+for(const key of macroKeys) sum[key]+=portion[key];
+}
+return macroKeys.every(key=>Number.isFinite(sum[key]))?sum:null;
+}
+
+function updateMealTotal(){
+const portions=Array.from(mealFields.values(),dish=>{
+const total=dishPortion(dish);
+dish.summary.textContent=total?formatNutrition(total):'Укажи вес и КБЖУ';
+return total;
+});
+const sum=portions.length?sumDishPortions(portions):null;
+photoMealForm.hidden=!mealMode.checked||!mealFields.size;
+$('savePhotoMeal').disabled=!sum||Array.from(mealFields.values()).some(dish=>!dish.name.value.trim());
+$('photoMealTotal').textContent=sum?'Всего · '+formatNutrition(sum):'Для итога заполни вес и КБЖУ каждого блюда.';
+}
+
+photoMealForm.oninput=updateMealTotal;
+photoMealForm.onsubmit=event=>{
+event.preventDefault();
+const meal=$('photoMealType').value;
+const entries=Array.from(mealFields.values(),dish=>({
+  name:dish.name.value.trim(),meal,grams:dish.grams.valueAsNumber,total:dishPortion(dish)
+}));
+if(!entries.length||entries.some(entry=>!entry.name)||!sumDishPortions(entries.map(entry=>entry.total))) return;
+const date=$('day').value||localDate();
+const previous=readDay();
+const food=entries.map(({total,...entry})=>({...entry,...total}));
+const next={...db,days:{...db.days,[date]:{...previous,food:[...previous.food,...food]}}};
+const message=$('photoMealMessage');
+message.hidden=false;
+try{
+localStorage.setItem('fitai_v1',JSON.stringify(next));
+}catch{
+message.textContent='Не удалось сохранить блюда. Черновик остался в форме.';
+return;
+}
+db=next;
+mealFields.clear();
+photoDishes.replaceChildren();
+if(!$('cancelPhoto').hidden) cancelPhoto();
+else {
+photoMatches.replaceChildren();
+showPhotoStatus('');
+}
+clearMealImage();
+message.textContent='Блюд сохранено: '+entries.length+'.';
+updateMealTotal();
+render();
+};
+
+$('scanAllDishes').onclick=()=>startMultiScan(true);
+$('scanDishArea').onclick=()=>startMultiScan(false);
+$('addPhotoDishManually').onclick=()=>addMealDish();
+mealMode.onchange=()=>{
+if(!$('cancelPhoto').hidden) cancelPhoto();
+photoMatches.replaceChildren();
+showPhotoStatus('');
+$('multiPhotoPanel').hidden=!mealImage||!mealMode.checked;
+$('photoMealMessage').hidden=true;
+updateMealTotal();
+};
 
 $('day').onchange=render;
 loadProfile();
