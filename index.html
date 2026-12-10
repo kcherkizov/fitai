@@ -134,7 +134,7 @@ a{color:#b5f542}
 <label for="portionGrams">Вес порции, г</label>
 <input id="portionGrams" name="grams" type="number" min="1" step="any" required value="100">
 <p><strong>КБЖУ на 100 г</strong></p>
-<p id="foodEstimate" class="muted" hidden>Оценка по <a id="foodEstimateLink" target="_blank" rel="noopener noreferrer">примеру из USDA FoodData Central</a>. Состав блюда зависит от рецепта. Поля можно исправить.</p>
+<p id="foodEstimate" class="muted" hidden>Оценка по <a id="foodEstimateLink" target="_blank" rel="noopener noreferrer">справочному примеру</a>. Состав блюда зависит от рецепта. Поля можно исправить.</p>
 <label for="portionKcal">Калории</label>
 <input id="portionKcal" name="k" type="number" min="0" step="any" required>
 <div class="row">
@@ -820,17 +820,21 @@ if(document.hidden) stopScan();
 
 
 const foodNames=new Map(Object.entries({"apple_pie":"Яблочный пирог","baby_back_ribs":"Свиные рёбрышки","baklava":"Пахлава","beef_carpaccio":"Карпаччо из говядины","beef_tartare":"Тартар из говядины","beet_salad":"Салат со свёклой","beignets":"Пончики бенье","bibimbap":"Пибимпап","bread_pudding":"Хлебный пудинг","breakfast_burrito":"Буррито на завтрак","bruschetta":"Брускетта","caesar_salad":"Салат «Цезарь»","cannoli":"Канноли","caprese_salad":"Капрезе","carrot_cake":"Морковный торт","ceviche":"Севиче","cheese_plate":"Сырная тарелка","cheesecake":"Чизкейк","chicken_curry":"Карри с курицей","chicken_quesadilla":"Кесадилья с курицей","chicken_wings":"Куриные крылышки","chocolate_cake":"Шоколадный торт","chocolate_mousse":"Шоколадный мусс","churros":"Чуррос","clam_chowder":"Суп из моллюсков","club_sandwich":"Клаб-сэндвич","crab_cakes":"Крабовые котлетки","creme_brulee":"Крем-брюле","croque_madame":"Крок-мадам","cup_cakes":"Капкейки","deviled_eggs":"Фаршированные яйца","donuts":"Пончики","dumplings":"Пельмени или дамплинги","edamame":"Эдамаме","eggs_benedict":"Яйца бенедикт","escargots":"Улитки эскарго","falafel":"Фалафель","filet_mignon":"Филе-миньон","fish_and_chips":"Рыба с картофелем фри","foie_gras":"Фуа-гра","french_fries":"Картофель фри","french_onion_soup":"Французский луковый суп","french_toast":"Французские тосты","fried_calamari":"Жареные кальмары","fried_rice":"Жареный рис","frozen_yogurt":"Замороженный йогурт","garlic_bread":"Чесночный хлеб","gnocchi":"Ньокки","greek_salad":"Греческий салат","grilled_cheese_sandwich":"Горячий сэндвич с сыром","grilled_salmon":"Лосось на гриле","guacamole":"Гуакамоле","gyoza":"Гёдза","hamburger":"Гамбургер","hot_and_sour_soup":"Кисло-острый суп","hot_dog":"Хот-дог","huevos_rancheros":"Яичница по-мексикански","hummus":"Хумус","ice_cream":"Мороженое","lasagna":"Лазанья","lobster_bisque":"Биск из лобстера","lobster_roll_sandwich":"Сэндвич с лобстером","macaroni_and_cheese":"Макароны с сыром","macarons":"Макарон","miso_soup":"Мисо-суп","mussels":"Мидии","nachos":"Начос","omelette":"Омлет","onion_rings":"Луковые кольца","oysters":"Устрицы","pad_thai":"Пад-тай","paella":"Паэлья","pancakes":"Панкейки","panna_cotta":"Панна-котта","peking_duck":"Утка по-пекински","pho":"Фо","pizza":"Пицца","pork_chop":"Свиная отбивная","poutine":"Путин из картофеля фри","prime_rib":"Ростбиф из рёберной части","pulled_pork_sandwich":"Сэндвич с рваной свининой","ramen":"Рамен","ravioli":"Равиоли","red_velvet_cake":"Торт «Красный бархат»","risotto":"Ризотто","samosa":"Самоса","sashimi":"Сашими","scallops":"Морские гребешки","seaweed_salad":"Салат из водорослей","shrimp_and_grits":"Креветки с кукурузной кашей","spaghetti_bolognese":"Спагетти болоньезе","spaghetti_carbonara":"Спагетти карбонара","spring_rolls":"Спринг-роллы","steak":"Стейк","strawberry_shortcake":"Клубничный торт","sushi":"Суши","tacos":"Тако","takoyaki":"Такояки","tiramisu":"Тирамису","tuna_tartare":"Тартар из тунца","waffles":"Вафли"}));
-// USDA FNDDS 2021–2023. Tuples contain the FDC ID and kcal, protein, fat, and carbs per 100 g.
+// Each tuple contains a USDA FNDDS 2021–2023 ID or a source URL, then kcal, protein, fat, and carbs per 100 g.
 const foodEstimates={
   apple_pie: [2707995, 296, 2.7, 15.3, 37.6],
   baby_back_ribs: [2705894, 254, 16.2, 15.1, 12.1],
   baklava: [2708044, 440, 6.58, 29.3, 37.6],
+  beef_carpaccio: ["https://www.mealstack.io/foods/beef-carpaccio-w-marinade", 271, 15.2, 23, 0.55],
+  beef_tartare: ["https://glovo-allergy-info-prod.s3.eu-west-1.amazonaws.com/public/products_information_24975.pdf#page=4", 196.8, 12.6, 14.8, 1.6],
+  beet_salad: ["https://www.sainsburys.co.uk/groceries/product/sainsburys-beetroot-salad-300g", 56, 0.7, 1, 10],
   beignets: [2708071, 417, 5.46, 20.2, 53.7],
   bibimbap: [2708950, 76, 5.5, 2.44, 8.11],
   bread_pudding: [2705680, 156, 5.6, 4.86, 23.5],
   breakfast_burrito: [2707343, 249, 10.9, 13.7, 20.1],
   bruschetta: [2707652, 171, 4.29, 7.61, 21.3],
   caesar_salad: [2709591, 77, 4, 3.41, 7.49],
+  cannoli: ["https://www.mazzarinialimenti.it/cannoli-di-ricotta/", 379, 6.2, 20.7, 41.9],
   caprese_salad: [2705818, 139, 7.17, 10.9, 3.86],
   carrot_cake: [2707859, 374, 2.49, 17.5, 51.8],
   ceviche: [2706463, 63, 10.5, 0.76, 3.58],
@@ -846,6 +850,7 @@ const foodEstimates={
   club_sandwich: [2706993, 222, 15.1, 7.48, 23.1],
   crab_cakes: [2706549, 214, 14.4, 15, 4.48],
   creme_brulee: [2705684, 113, 4.06, 2.83, 17.8],
+  croque_madame: ["https://eatcam.whaloom.com/fr/food/ciqual-25542/", 261, 13.7, 15.5, 16.1],
   cup_cakes: [2707853, 352, 2.84, 14.8, 53.6],
   deviled_eggs: [2707181, 198, 11.5, 15.9, 1.07],
   donuts: [2708062, 426, 5.52, 22.9, 49.5],
@@ -855,6 +860,8 @@ const foodEstimates={
   escargots: [2706368, 158, 20, 6.91, 2.48],
   falafel: [2707408, 514, 8.28, 41.2, 29],
   filet_mignon: [2705841, 196, 30.5, 8.25, 0],
+  fish_and_chips: ["https://www.marksandspencer.com/food/fish-and-chips/p/fdp21001169", 168, 6.1, 5.5, 23],
+  foie_gras: ["https://www.mameno.app/en/aliments/8321-foie-gras-canard-entier-cuit", 535, 8.41, 54.6, 2.32],
   french_fries: [2709456, 225, 2.5, 14.1, 23.2],
   french_onion_soup: [2710108, 108, 5.45, 4.47, 11.8],
   french_toast: [2708335, 273, 10.4, 11.4, 32.3],
@@ -876,7 +883,9 @@ const foodEstimates={
   ice_cream: [2705629, 221, 3.57, 11.3, 26.4],
   lasagna: [2708750, 139, 7.45, 4.97, 16.2],
   lobster_bisque: [2707140, 75, 2.28, 4.81, 5.9],
+  lobster_roll_sandwich: ["https://17-fit.app/en/calories/lobster-roll", 234, 12.2, 12.4, 17.7],
   macaroni_and_cheese: [2708811, 223, 8.68, 10.5, 23.1],
+  macarons: ["https://garri.overcastcdn.com/documents/43136173.pdf#page=2", 479, 8.6, 23, 58],
   miso_soup: [2707455, 24, 2.21, 0.85, 2.3],
   mussels: [2706350, 109, 15.1, 2.84, 4.67],
   nachos: [2708576, 265, 7.6, 15.8, 23.8],
@@ -886,19 +895,23 @@ const foodEstimates={
   pad_thai: [2708804, 154, 8.13, 7.5, 14.4],
   paella: [2706723, 169, 9.53, 7.17, 15.8],
   pancakes: [2708304, 282, 7.41, 12.1, 35.3],
+  panna_cotta: ["https://www.matvaretabellen.no/en/panna-cotta/", 360, 2.5, 30.5, 18.8],
   peking_duck: [2706141, 154, 5.32, 11.8, 6.47],
   pho: [2707124, 77, 5.81, 3.33, 5.6],
   pizza: [2708616, 266, 11.4, 9.69, 33.3],
   pork_chop: [2705866, 183, 27.5, 7.55, 0],
+  poutine: ["https://www.calori.com/foods/poutine", 226, 7.5, 15.3, 14.1],
   prime_rib: [2705829, 289, 23.5, 21.6, 0],
   pulled_pork_sandwich: [2706975, 243, 15, 8.83, 24.9],
   ramen: [2709153, 127, 7.13, 4.57, 14],
   ravioli: [2708760, 185, 10.3, 6.97, 19.9],
   red_velvet_cake: [2707884, 355, 2.79, 14.6, 54.4],
+  risotto: ["https://www.tesco.com/shop/en-GB/products/320669520", 126, 4.9, 4.4, 16.3],
   samosa: [2708730, 310, 5.14, 17.5, 33.2],
   sashimi: [2706284, 188, 20.4, 11.2, 0],
   scallops: [2706357, 108, 15.3, 2.89, 4.04],
   seaweed_salad: [2710100, 54, 2.91, 0.42, 11.4],
+  shrimp_and_grits: ["https://kunaz.tr/en-gb/calories/shrimp-and-grits/", 160, 9, 7.5, 14],
   spaghetti_bolognese: [2709142, 113, 5.58, 3.39, 15.1],
   spaghetti_carbonara: [2708862, 164, 6.14, 7.87, 16.7],
   spring_rolls: [2708700, 270, 5.62, 14.1, 30],
@@ -906,7 +919,9 @@ const foodEstimates={
   strawberry_shortcake: [2707896, 214, 3.31, 4.73, 40.1],
   sushi: [2708959, 94, 2.92, 0.67, 18.4],
   tacos: [2708514, 246, 15.3, 13.6, 15.6],
+  takoyaki: ["https://17-fit.app/en/calories/takoyaki", 157, 7, 7.1, 15.6],
   tiramisu: [2705702, 353, 5.65, 23.9, 29.4],
+  tuna_tartare: ["https://spesaonline.conad.it/p/sapori-idee-conad-tartare-di-tonno-100-g--11137166", 124, 23, 2.7, 1.9],
   waffles: [2708325, 373, 8.7, 18.8, 41.5]
 };
 const photoStatus=$('photoStatus'), photoMatches=$('photoMatches');
@@ -960,7 +975,11 @@ form.name.value=name;
 form.grams.value='';
 macroKeys.forEach((field,i)=>{form[field].value=estimate?estimate[i+1]:'';});
 $('foodEstimate').hidden=!estimate;
-if(estimate) $('foodEstimateLink').href='https://fdc.nal.usda.gov/fdc-app.html#/food-details/'+estimate[0]+'/nutrients';
+if(estimate){
+const source=estimate[0];
+$('foodEstimateLink').href=typeof source==='number' ?
+  'https://fdc.nal.usda.gov/fdc-app.html#/food-details/'+source+'/nutrients' : source;
+}
 updatePortion();
 photoMatches.replaceChildren();
 showPhotoStatus(estimate ? 'Примерные КБЖУ подставлены в форму.' :
