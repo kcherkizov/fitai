@@ -52,6 +52,7 @@ video{display:block;width:100%;max-height:240px;background:#101210;border-radius
 a{color:#b5f542}
 .photo-actions button{margin-top:5px}
 .photo-match{text-align:left}
+.portion-total{display:block;margin:10px 0 2px;padding:10px 12px;border-radius:13px;background:#292f29;font-size:14px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -130,16 +131,18 @@ a{color:#b5f542}
 </select>
 <label>Название продукта</label>
 <input name="name" required placeholder="Например, куриная грудка">
-<label>Вес порции, г</label>
-<input name="grams" type="number" min="1" step="any" required value="100">
-<p class="muted">Пищевая ценность на 100 г</p>
-<label>Калории</label>
-<input name="k" type="number" min="0" step="any" required>
+<label for="portionGrams">Вес порции, г</label>
+<input id="portionGrams" name="grams" type="number" min="1" step="any" required value="100">
+<p><strong>КБЖУ на 100 г</strong></p>
+<p id="foodEstimate" class="muted" hidden>Оценка по <a id="foodEstimateLink" target="_blank" rel="noopener noreferrer">примеру из USDA FoodData Central</a>. Состав блюда зависит от рецепта. Поля можно исправить.</p>
+<label for="portionKcal">Калории</label>
+<input id="portionKcal" name="k" type="number" min="0" step="any" required>
 <div class="row">
-<div><label>Белки</label><input name="p" type="number" min="0" step="any" required></div>
-<div><label>Жиры</label><input name="f" type="number" min="0" step="any" required></div>
-<div><label>Углеводы</label><input name="c" type="number" min="0" step="any" required></div>
+<div><label for="portionProtein">Белки, г</label><input id="portionProtein" name="p" type="number" min="0" step="any" required></div>
+<div><label for="portionFat">Жиры, г</label><input id="portionFat" name="f" type="number" min="0" step="any" required></div>
+<div><label for="portionCarbs">Углеводы, г</label><input id="portionCarbs" name="c" type="number" min="0" step="any" required></div>
 </div>
+<output id="portionTotal" class="portion-total" role="status"></output>
 <button class="full">Сохранить продукт</button>
 <button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
 </form>
@@ -397,16 +400,45 @@ function data(form){
 return Object.fromEntries(new FormData(form));
 }
 
-$('foodForm').onsubmit=e=>{
-e.preventDefault();
-const x=data(e.target),m=Number(x.grams)/100;
-const planned=e.submitter?.name==='plan';
-entriesFor('food',planned).push({
-name:x.name,meal:x.meal,grams:Number(x.grams),
-k:Number(x.k)*m,p:Number(x.p)*m,
-f:Number(x.f)*m,c:Number(x.c)*m
+const foodForm=$('foodForm');
+const macroKeys=['k','p','f','c'];
+
+function portionValues(grams,per100){
+if(!Number.isFinite(grams)||grams<1||
+!macroKeys.every(key=>Number.isFinite(per100[key])&&per100[key]>=0)) return null;
+const values=Object.fromEntries(macroKeys.map(key=>[key,(per100[key]*grams)/100]));
+return macroKeys.every(key=>Number.isFinite(values[key]))?values:null;
+}
+
+const portionNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+
+function updatePortion(){
+const fields=foodForm.elements;
+const per100=Object.fromEntries(macroKeys.map(key=>[key,fields[key].valueAsNumber]));
+const total=portionValues(fields.grams.valueAsNumber,per100);
+$('portionTotal').textContent=total ?
+  'На порцию · '+portionNumber.format(total.k)+' ккал · Б '+portionNumber.format(total.p)+
+  ' г · Ж '+portionNumber.format(total.f)+' г · У '+portionNumber.format(total.c)+' г' :
+  'Укажи вес порции и КБЖУ на 100 г, чтобы увидеть расчёт.';
+}
+
+foodForm.addEventListener('input',event=>{
+if(event.target.name==='name') $('foodEstimate').hidden=true;
+if(event.target.name==='grams'||macroKeys.includes(event.target.name)) updatePortion();
 });
+
+foodForm.onsubmit=e=>{
+e.preventDefault();
+const x=data(e.target);
+const grams=Number(x.grams);
+const per100=Object.fromEntries(macroKeys.map(key=>[key,e.target.elements[key].valueAsNumber]));
+const total=portionValues(grams,per100);
+if(!total) return;
+const planned=e.submitter?.name==='plan';
+entriesFor('food',planned).push({name:x.name,meal:x.meal,grams,...total});
 e.target.reset();
+$('foodEstimate').hidden=true;
+updatePortion();
 save();
 if(!planned) show('home');
 };
@@ -678,6 +710,8 @@ const present=(typeof raw==='number'||(typeof raw==='string'&&raw.trim()!==''))&
 form[field].value=present?Number(raw):'';
 incomplete ||= !present;
 }
+$('foodEstimate').hidden=true;
+updatePortion();
 status.textContent=incomplete?'Заполни недостающие данные с упаковки.':'Проверь данные с упаковки и укажи вес порции.';
 $('foodForm').scrollIntoView({block:'start'});
 }catch{
@@ -786,6 +820,95 @@ if(document.hidden) stopScan();
 
 
 const foodNames=new Map(Object.entries({"apple_pie":"Яблочный пирог","baby_back_ribs":"Свиные рёбрышки","baklava":"Пахлава","beef_carpaccio":"Карпаччо из говядины","beef_tartare":"Тартар из говядины","beet_salad":"Салат со свёклой","beignets":"Пончики бенье","bibimbap":"Пибимпап","bread_pudding":"Хлебный пудинг","breakfast_burrito":"Буррито на завтрак","bruschetta":"Брускетта","caesar_salad":"Салат «Цезарь»","cannoli":"Канноли","caprese_salad":"Капрезе","carrot_cake":"Морковный торт","ceviche":"Севиче","cheese_plate":"Сырная тарелка","cheesecake":"Чизкейк","chicken_curry":"Карри с курицей","chicken_quesadilla":"Кесадилья с курицей","chicken_wings":"Куриные крылышки","chocolate_cake":"Шоколадный торт","chocolate_mousse":"Шоколадный мусс","churros":"Чуррос","clam_chowder":"Суп из моллюсков","club_sandwich":"Клаб-сэндвич","crab_cakes":"Крабовые котлетки","creme_brulee":"Крем-брюле","croque_madame":"Крок-мадам","cup_cakes":"Капкейки","deviled_eggs":"Фаршированные яйца","donuts":"Пончики","dumplings":"Пельмени или дамплинги","edamame":"Эдамаме","eggs_benedict":"Яйца бенедикт","escargots":"Улитки эскарго","falafel":"Фалафель","filet_mignon":"Филе-миньон","fish_and_chips":"Рыба с картофелем фри","foie_gras":"Фуа-гра","french_fries":"Картофель фри","french_onion_soup":"Французский луковый суп","french_toast":"Французские тосты","fried_calamari":"Жареные кальмары","fried_rice":"Жареный рис","frozen_yogurt":"Замороженный йогурт","garlic_bread":"Чесночный хлеб","gnocchi":"Ньокки","greek_salad":"Греческий салат","grilled_cheese_sandwich":"Горячий сэндвич с сыром","grilled_salmon":"Лосось на гриле","guacamole":"Гуакамоле","gyoza":"Гёдза","hamburger":"Гамбургер","hot_and_sour_soup":"Кисло-острый суп","hot_dog":"Хот-дог","huevos_rancheros":"Яичница по-мексикански","hummus":"Хумус","ice_cream":"Мороженое","lasagna":"Лазанья","lobster_bisque":"Биск из лобстера","lobster_roll_sandwich":"Сэндвич с лобстером","macaroni_and_cheese":"Макароны с сыром","macarons":"Макарон","miso_soup":"Мисо-суп","mussels":"Мидии","nachos":"Начос","omelette":"Омлет","onion_rings":"Луковые кольца","oysters":"Устрицы","pad_thai":"Пад-тай","paella":"Паэлья","pancakes":"Панкейки","panna_cotta":"Панна-котта","peking_duck":"Утка по-пекински","pho":"Фо","pizza":"Пицца","pork_chop":"Свиная отбивная","poutine":"Путин из картофеля фри","prime_rib":"Ростбиф из рёберной части","pulled_pork_sandwich":"Сэндвич с рваной свининой","ramen":"Рамен","ravioli":"Равиоли","red_velvet_cake":"Торт «Красный бархат»","risotto":"Ризотто","samosa":"Самоса","sashimi":"Сашими","scallops":"Морские гребешки","seaweed_salad":"Салат из водорослей","shrimp_and_grits":"Креветки с кукурузной кашей","spaghetti_bolognese":"Спагетти болоньезе","spaghetti_carbonara":"Спагетти карбонара","spring_rolls":"Спринг-роллы","steak":"Стейк","strawberry_shortcake":"Клубничный торт","sushi":"Суши","tacos":"Тако","takoyaki":"Такояки","tiramisu":"Тирамису","tuna_tartare":"Тартар из тунца","waffles":"Вафли"}));
+// USDA FNDDS 2021–2023. Tuples contain the FDC ID and kcal, protein, fat, and carbs per 100 g.
+const foodEstimates={
+  apple_pie: [2707995, 296, 2.7, 15.3, 37.6],
+  baby_back_ribs: [2705894, 254, 16.2, 15.1, 12.1],
+  baklava: [2708044, 440, 6.58, 29.3, 37.6],
+  beignets: [2708071, 417, 5.46, 20.2, 53.7],
+  bibimbap: [2708950, 76, 5.5, 2.44, 8.11],
+  bread_pudding: [2705680, 156, 5.6, 4.86, 23.5],
+  breakfast_burrito: [2707343, 249, 10.9, 13.7, 20.1],
+  bruschetta: [2707652, 171, 4.29, 7.61, 21.3],
+  caesar_salad: [2709591, 77, 4, 3.41, 7.49],
+  caprese_salad: [2705818, 139, 7.17, 10.9, 3.86],
+  carrot_cake: [2707859, 374, 2.49, 17.5, 51.8],
+  ceviche: [2706463, 63, 10.5, 0.76, 3.58],
+  cheese_plate: [2705704, 381, 20.7, 31.3, 4.33],
+  cheesecake: [2707861, 399, 5.29, 26.5, 34.8],
+  chicken_curry: [2706437, 107, 6.48, 6.48, 6.54],
+  chicken_quesadilla: [2708593, 287, 14.4, 13, 27.3],
+  chicken_wings: [2706078, 314, 18, 21.1, 12.6],
+  chocolate_cake: [2707868, 303, 5.08, 13.2, 43.3],
+  chocolate_mousse: [2705698, 212, 4.2, 15.1, 16.2],
+  churros: [2708070, 419, 6.05, 22.2, 48.9],
+  clam_chowder: [2707139, 93, 3.12, 4.8, 9.25],
+  club_sandwich: [2706993, 222, 15.1, 7.48, 23.1],
+  crab_cakes: [2706549, 214, 14.4, 15, 4.48],
+  creme_brulee: [2705684, 113, 4.06, 2.83, 17.8],
+  cup_cakes: [2707853, 352, 2.84, 14.8, 53.6],
+  deviled_eggs: [2707181, 198, 11.5, 15.9, 1.07],
+  donuts: [2708062, 426, 5.52, 22.9, 49.5],
+  dumplings: [2708708, 113, 6.9, 4.6, 11.1],
+  edamame: [2707436, 140, 11.5, 7.58, 8.63],
+  eggs_benedict: [2707180, 288, 13.8, 22.1, 8.48],
+  escargots: [2706368, 158, 20, 6.91, 2.48],
+  falafel: [2707408, 514, 8.28, 41.2, 29],
+  filet_mignon: [2705841, 196, 30.5, 8.25, 0],
+  french_fries: [2709456, 225, 2.5, 14.1, 23.2],
+  french_onion_soup: [2710108, 108, 5.45, 4.47, 11.8],
+  french_toast: [2708335, 273, 10.4, 11.4, 32.3],
+  fried_calamari: [2706334, 234, 13.8, 13.2, 14.1],
+  fried_rice: [2708952, 174, 3.84, 3.19, 32.5],
+  frozen_yogurt: [2705451, 127, 3, 3.6, 21.6],
+  garlic_bread: [2707626, 349, 8.34, 16.6, 41.6],
+  gnocchi: [2708722, 135, 2.44, 6.33, 17.2],
+  greek_salad: [2709830, 48, 2.75, 2.26, 4.35],
+  grilled_cheese_sandwich: [2705801, 343, 11, 20.8, 28.1],
+  grilled_salmon: [2706287, 259, 25.9, 16.5, 0],
+  guacamole: [2709307, 155, 1.95, 14.2, 8.45],
+  gyoza: [2708705, 192, 8.76, 11.1, 14],
+  hamburger: [2706920, 288, 17.5, 14.4, 20.7],
+  hot_and_sour_soup: [2707136, 39, 2.58, 1.21, 4.35],
+  hot_dog: [2706166, 310, 11.7, 28, 2.89],
+  huevos_rancheros: [2707191, 121, 6.68, 6.65, 8.85],
+  hummus: [2707402, 243, 7.35, 17.1, 14.9],
+  ice_cream: [2705629, 221, 3.57, 11.3, 26.4],
+  lasagna: [2708750, 139, 7.45, 4.97, 16.2],
+  lobster_bisque: [2707140, 75, 2.28, 4.81, 5.9],
+  macaroni_and_cheese: [2708811, 223, 8.68, 10.5, 23.1],
+  miso_soup: [2707455, 24, 2.21, 0.85, 2.3],
+  mussels: [2706350, 109, 15.1, 2.84, 4.67],
+  nachos: [2708576, 265, 7.6, 15.8, 23.8],
+  omelette: [2707198, 185, 11.6, 15, 0.91],
+  onion_rings: [2710055, 352, 4.19, 19.8, 39.9],
+  oysters: [2706351, 51, 5.71, 1.71, 2.72],
+  pad_thai: [2708804, 154, 8.13, 7.5, 14.4],
+  paella: [2706723, 169, 9.53, 7.17, 15.8],
+  pancakes: [2708304, 282, 7.41, 12.1, 35.3],
+  peking_duck: [2706141, 154, 5.32, 11.8, 6.47],
+  pho: [2707124, 77, 5.81, 3.33, 5.6],
+  pizza: [2708616, 266, 11.4, 9.69, 33.3],
+  pork_chop: [2705866, 183, 27.5, 7.55, 0],
+  prime_rib: [2705829, 289, 23.5, 21.6, 0],
+  pulled_pork_sandwich: [2706975, 243, 15, 8.83, 24.9],
+  ramen: [2709153, 127, 7.13, 4.57, 14],
+  ravioli: [2708760, 185, 10.3, 6.97, 19.9],
+  red_velvet_cake: [2707884, 355, 2.79, 14.6, 54.4],
+  samosa: [2708730, 310, 5.14, 17.5, 33.2],
+  sashimi: [2706284, 188, 20.4, 11.2, 0],
+  scallops: [2706357, 108, 15.3, 2.89, 4.04],
+  seaweed_salad: [2710100, 54, 2.91, 0.42, 11.4],
+  spaghetti_bolognese: [2709142, 113, 5.58, 3.39, 15.1],
+  spaghetti_carbonara: [2708862, 164, 6.14, 7.87, 16.7],
+  spring_rolls: [2708700, 270, 5.62, 14.1, 30],
+  steak: [2705828, 260, 25, 17.7, 0],
+  strawberry_shortcake: [2707896, 214, 3.31, 4.73, 40.1],
+  sushi: [2708959, 94, 2.92, 0.67, 18.4],
+  tacos: [2708514, 246, 15.3, 13.6, 15.6],
+  tiramisu: [2705702, 353, 5.65, 23.9, 29.4],
+  waffles: [2708325, 373, 8.7, 18.8, 41.5]
+};
 const photoStatus=$('photoStatus'), photoMatches=$('photoMatches');
 let photoWorker, photoJob=0, photoTimer;
 
@@ -818,7 +941,7 @@ return;
 }
 showPhotoStatus(predictions[0].score<.45 ?
 'Модель не уверена. Если нужного блюда нет, введи название вручную.' :
-'Выбери подходящий вариант. Вес порции и КБЖУ нужно указать вручную.');
+'Выбери подходящий вариант, затем укажи вес порции.');
 for(const {label} of predictions){
 const key=label.toLowerCase().replaceAll(' ','_');
 const name=foodNames.get(key)||label.replaceAll('_',' ');
@@ -831,11 +954,17 @@ lookupRequest?.abort();
 lookupRequest=null;
 $('lookupButton').disabled=false;
 $('barcodeStatus').textContent='';
-const form=$('foodForm').elements;
+const form=foodForm.elements;
+const estimate=Object.hasOwn(foodEstimates,key)?foodEstimates[key]:null;
 form.name.value=name;
-for(const field of ['grams','k','p','f','c']) form[field].value='';
+form.grams.value='';
+macroKeys.forEach((field,i)=>{form[field].value=estimate?estimate[i+1]:'';});
+$('foodEstimate').hidden=!estimate;
+if(estimate) $('foodEstimateLink').href='https://fdc.nal.usda.gov/fdc-app.html#/food-details/'+estimate[0]+'/nutrients';
+updatePortion();
 photoMatches.replaceChildren();
-showPhotoStatus('Название подставлено в форму питания.');
+showPhotoStatus(estimate ? 'Примерные КБЖУ подставлены в форму.' :
+  'Для этого блюда нет справочных КБЖУ. Введи их вручную.');
 form.grams.focus();
 };
 photoMatches.append(button);
@@ -930,6 +1059,7 @@ if(file) analyzePhoto(file);
 
 $('day').onchange=render;
 loadProfile();
+updatePortion();
 render();
 </script>
 </body>
