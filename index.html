@@ -1580,7 +1580,13 @@ return false;
 }
 db=next;
 weighHistoryUndo=undo;
-for(const item of mealFields.values()) refreshPhotoWeight(item);
+for(const item of mealFields.values()){
+if(item.key===key&&undo&&item.weightSample&&undo.samples.includes(item.weightSample)&&!samples.includes(item.weightSample)){
+replaceDeletedDraftWeight(item);
+}
+refreshPhotoWeight(item);
+}
+updateMealTotal();
 renderWeighHistories();
 return true;
 }
@@ -1662,6 +1668,15 @@ dish.weightOutput.textContent=grams!==null ?
 refreshDishCalibration(dish);
 }
 
+function replaceDeletedDraftWeight(dish){
+dish.weightSample=null;
+const estimate=estimateDishWeight(dish);
+dish.grams.value=estimate??'';
+dish.hint.textContent=estimate===null?'Замер удалён. Укажи вес порции.':
+  'Замер удалён. Подставлена новая оценка · ≈ '+portionNumber.format(estimate)+' г';
+dish.hint.hidden=false;
+}
+
 function setupDishPhotoWeight(dish){
 dish.mark.onclick=()=>{
 if(dish.mark.disabled) return;
@@ -1683,11 +1698,13 @@ const reading=baseDishWeight(dish);
 const measured=dish.actualWeight.valueAsNumber;
 if(reading===null||!between(measured,1,10000)||!foodNames.has(dish.key)) return;
 // Always compare the scale reading with the original estimate, not the adjusted result.
-const samples=[...dishSamples(dish.key),{actual:measured,baseline:reading,at:Date.now()}].slice(-photoCalibrationLimit);
+const sample={actual:measured,baseline:reading,at:Date.now()};
+const samples=[...dishSamples(dish.key),sample].slice(-photoCalibrationLimit);
 if(!writeWeighHistory(dish.key,samples)){
 dish.calibrationStatus.textContent='Не удалось сохранить взвешивание на устройстве.';
 return;
 }
+dish.weightSample=sample;
 dish.grams.value=measured;
 dish.hint.textContent='Вес с кухонных весов · '+portionNumber.format(measured)+' г';
 dish.hint.hidden=false;
@@ -1707,6 +1724,7 @@ dish.calibrationStatus.textContent='Не удалось сбросить взв�
 dish.apply.onclick=()=>{
 const grams=estimateDishWeight(dish);
 if(grams===null||marking) return;
+dish.weightSample=null;
 dish.grams.value=grams;
 const hint=dish.hint;
 hint.textContent='Подставлена оценка по фото · ≈ '+grams+' г';
@@ -1892,7 +1910,10 @@ hint.textContent=photoPortionHint(preset);
 hint.hidden=false;
 }
 dish.hint=hint;
-dish.grams.oninput=()=>{hint.hidden=true;};
+dish.grams.oninput=()=>{
+dish.weightSample=null;
+hint.hidden=true;
+};
 if(estimate){
 macroKeys.forEach((field,i)=>{dish.per100[field].value=estimate[i+1];});
 const source=document.createElement('a');
