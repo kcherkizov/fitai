@@ -16,7 +16,7 @@ function detectMealGeometry(image) {
     }
   }
 
-  const plate = findRoundPlate(gray, width, height);
+  const plate = findRoundPlate(gray, rgb, width, height);
   if (!plate) return { plate: null, dishes: [] };
 
   const dishes = findFoodAreas(rgb, width, height, plate).map(box => ({
@@ -29,7 +29,7 @@ function detectMealGeometry(image) {
   };
 }
 
-function findRoundPlate(gray, width, height) {
+function findRoundPlate(gray, rgb, width, height) {
   const edges = [];
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
@@ -81,7 +81,7 @@ function findRoundPlate(gray, width, height) {
     for (let dr = -step; dr <= step; dr++) {
       const radius = circle.radius + dr;
       const score = plateRimScore(gray, width, height, circle.x, circle.y, radius);
-      if (score > bestScore) {
+      if (score > bestScore && hasConsistentRim(rgb, width, circle.x, circle.y, radius)) {
         bestScore = score;
         result = { x: circle.x, y: circle.y, radius };
       }
@@ -108,6 +108,24 @@ function plateRimScore(gray, width, height, x, y, radius) {
   const deviation = Math.sqrt(Math.max(0, rimSquared / samples - (rimTotal / samples) ** 2));
   if (cover < 0.60 || deviation > 46) return 0;
   return cover * 2 - deviation / 100 + radius / Math.min(width, height) * 0.4;
+}
+
+// A circle alone can be the edge of a pizza. Require a consistent band of plate
+// color just inside the detected edge, with some tolerance for food covering it.
+function hasConsistentRim(rgb, width, x, y, radius) {
+  const rim = [], outer = [];
+  for (let i = 0; i < 48; i++) {
+    const angle = 2 * Math.PI * i / 48, dx = Math.cos(angle), dy = Math.sin(angle);
+    const index = ratio => 3 * (
+      Math.round(y + ratio * radius * dy) * width + Math.round(x + ratio * radius * dx)
+    );
+    rim.push(index(0.87));
+    outer.push(index(0.94));
+  }
+  const channels = [0, 1, 2];
+  const median = channels.map(c => rim.map(i => rgb[i + c]).sort((a, b) => a - b)[24]);
+  const matches = i => channels.every(c => Math.abs(rgb[i + c] - median[c]) <= 26);
+  return rim.filter((i, angle) => matches(i) && matches(outer[angle])).length >= 31;
 }
 
 function findFoodAreas(rgb, width, height, plate) {
