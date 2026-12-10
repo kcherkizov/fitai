@@ -40,13 +40,23 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 .item small{color:#929b92;display:block;margin-top:5px}
 .del{background:#392525;color:#ff8585;padding:8px 12px}
 .full{width:100%;margin-top:10px}
+#day{display:block;min-width:0;max-width:100%;min-height:48px;-webkit-appearance:none;appearance:none;color-scheme:dark}
+#day::-webkit-date-and-time-value{text-align:left;min-width:0}
+[hidden]{display:none!important}
+video{display:block;width:100%;max-height:240px;background:#101210;border-radius:13px;margin-top:12px}
+.item>div{min-width:0;overflow-wrap:anywhere}
+.plan-actions{display:flex;gap:6px;flex-shrink:0}
+.plan-actions button{padding:8px;font-size:13px}
+.chart{margin:8px 0 20px}
+.chart svg{width:100%;display:block}
+a{color:#b5f542}
 </style>
 </head>
 <body>
 <header>
 <div class="muted">ТВОЙ ПЕРСОНАЛЬНЫЙ ФИТНЕС</div>
 <h1>FitAI <span class="accent">PRO</span></h1>
-<input type="date" id="day">
+<input type="date" id="day" aria-label="Дата дневника">
 </header>
 
 <section id="home" class="page active">
@@ -75,13 +85,24 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 </div>
 </div>
 <div class="card">
-<h3>Сегодня</h3>
+<h3>Записи за день</h3>
 <div id="today"></div>
 </div>
 </section>
 
 <section id="food" class="page">
 <h2>Питание</h2>
+<div class="card">
+<h3>Найти по штрихкоду</h3>
+<form id="barcodeForm">
+<label for="barcode">EAN / UPC с упаковки</label>
+<input id="barcode" type="text" inputmode="numeric" pattern="[0-9]{8}|[0-9]{12,14}" autocomplete="off" required>
+<div class="row"><button id="lookupButton">Найти</button><button type="button" class="secondary" id="scanButton">Камера</button></div>
+</form>
+<video id="scanner" playsinline muted hidden></video>
+<p id="barcodeStatus" class="muted" role="status"></p>
+<a class="muted" href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Данные Open Food Facts</a>
+</div>
 <div class="card">
 <h3>Добавить продукт</h3>
 <form id="foodForm">
@@ -105,9 +126,12 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 <div><label>Углеводы</label><input name="c" type="number" min="0" step="any" required></div>
 </div>
 <button class="full">Сохранить продукт</button>
+<button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
 </form>
 </div>
 <div class="card">
+<h3>План питания</h3><div id="foodPlan"></div>
+</div><div class="card">
 <h3>Дневник питания</h3>
 <div id="foodList"></div>
 </div>
@@ -137,9 +161,12 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 <div><label>Вес, кг</label><input name="weight" type="number" min="0" step="any" required value="0"></div>
 </div>
 <button class="full">Сохранить</button>
+<button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
 </form>
 </div>
 <div class="card">
+<h3>План тренировки</h3><div id="gymPlan"></div>
+</div><div class="card">
 <h3>Таймер отдыха</h3>
 <div class="big" id="timer">01:30</div>
 <div class="row">
@@ -165,6 +192,8 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 </form>
 </div>
 <div class="card">
+<h3>Графики за 30 дней до выбранной даты</h3><div id="charts"></div>
+</div><div class="card">
 <h3>История веса</h3>
 <div id="weightList"></div>
 </div>
@@ -176,6 +205,27 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 
 <section id="profile" class="page">
 <h2>Профиль</h2>
+<div class="card">
+<h3>Расчёт КБЖУ для взрослых</h3>
+<form id="estimateForm">
+<div class="row">
+<div><label for="age">Возраст, лет</label><input id="age" name="age" type="number" min="18" max="120" required></div>
+<div><label for="height">Рост, см</label><input id="height" name="height" type="number" min="100" max="250" step="any" required></div>
+</div>
+<label for="bodyWeight">Текущий вес, кг</label>
+<input id="bodyWeight" name="bodyWeight" type="number" min="25" max="400" step="any" required>
+<label for="sex">Пол для формулы</label>
+<select id="sex" name="sex" required><option value="">Выбери вариант</option><option value="female">Женский</option><option value="male">Мужской</option></select>
+<label for="activity">Активность</label>
+<select id="activity" name="activity"><option value="1.2">Сидячий образ жизни</option><option value="1.375">Лёгкая</option><option value="1.55">Умеренная</option><option value="1.725">Высокая</option><option value="1.9">Очень высокая</option></select>
+<label for="direction">Цель по весу</label>
+<select id="direction" name="direction"><option value="0">Поддержание</option><option value="-0.1">Снижение (−10%)</option><option value="0.1">Набор (+10%)</option></select>
+<button class="full">Рассчитать и сохранить параметры</button>
+<output class="muted" id="estimateResult" aria-live="polite"></output>
+<button type="button" class="secondary full" id="applyEstimate" hidden>Применить к дневным целям</button>
+</form>
+<p class="muted">Оценка по Миффлину — Сан Жеору. Б/Ж/У — 25/30/45% энергии. Подходит для ориентировочного расчёта у здоровых взрослых.</p>
+</div>
 <div class="card">
 <h3>Дневные цели</h3>
 <form id="profileForm">
@@ -198,6 +248,9 @@ nav span{display:block;font-size:23px;margin-bottom:5px}
 <div class="card">
 <h3>Резервная копия</h3>
 <button class="full" onclick="backup()">Экспорт данных</button>
+<label for="restoreFile">Восстановить из файла JSON</label>
+<input type="file" id="restoreFile" accept=".json,application/json">
+<p id="restoreStatus" class="muted" role="status"></p>
 <p class="muted">Данные хранятся на этом устройстве. Сохраняй резервную копию.</p>
 </div>
 </section>
@@ -222,8 +275,12 @@ db=db||{days:{},profile:{name:'',k:2500,p:180,f:80,c:265,water:2500}};
 $('day').value=localDate();
 
 function current(){
-let d=$('day').value||localDate();
-return db.days[d]||(db.days[d]={food:[],gym:[],water:0,weight:null});
+const date=$('day').value||localDate();
+return db.days[date]||(db.days[date]={food:[],gym:[],water:0,weight:null});
+}
+
+function readDay(){
+return db.days[$('day').value||localDate()]||{food:[],gym:[],water:0,weight:null};
 }
 
 function save(){
@@ -233,6 +290,7 @@ render();
 }
 
 function show(page){
+if(page!=='food') stopScan();
 document.querySelectorAll('.page').forEach(e=>e.classList.toggle('active',e.id===page));
 document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.page===page));
 window.scrollTo(0,0);
@@ -254,7 +312,9 @@ const round=n=>Math.round(n*10)/10;
 const percent=(a,b)=>Math.max(0,Math.min(100,a/b*100));
 
 function render(){
-const d=current(),t=totals(d),p=db.profile;
+const d=readDay(),t=totals(d),p=db.profile;
+renderPlan(d,'food');
+renderPlan(d,'gym');
 $('cal').textContent=Math.round(t.k);
 $('goal').textContent='из '+p.k+' ккал';
 $('ring').style.background=`conic-gradient(#b5f542 ${percent(t.k,p.k)}%,#343c34 0)`;
@@ -284,16 +344,17 @@ $('gymList').innerHTML=d.gym.map((x,i)=>`
 `).join('')||'<p class="muted">Тренировок пока нет</p>';
 
 const dates=Object.keys(db.days).sort().reverse();
+if($('progress').classList.contains('active')) renderCharts();
 $('weightList').innerHTML=dates.filter(date=>db.days[date].weight!==null).map(date=>`
 <div class="item"><span>${esc(date)}</span><b>${db.days[date].weight} кг</b></div>
 `).join('')||'<p class="muted">Нет записей</p>';
 
 $('history').innerHTML=dates.filter(date=>{
 const x=db.days[date];
-return x.food.length||x.gym.length||x.water||x.weight!==null;
+return x.food.length||x.gym.length||x.water||x.weight!==null||x.foodPlan?.length||x.gymPlan?.length;
 }).map(date=>{
 const x=db.days[date];
-return `<div class="item"><div>${esc(date)}<small>${Math.round(totals(x).k)} ккал · ${x.gym.length} упражнений</small></div><button class="secondary" onclick="openDay('${date}')">Открыть</button></div>`;
+return `<div class="item"><div>${esc(date)}<small>${Math.round(totals(x).k)} ккал · ${x.gym.length} упражнений${x.foodPlan?.length||x.gymPlan?.length ? ` · в плане ${(x.foodPlan?.length||0)+(x.gymPlan?.length||0)}` : ''} </small></div><button class="secondary" onclick="openDay('${date}')">Открыть</button></div>`;
 }).join('')||'<p class="muted">История пока пуста</p>';
 }
 
@@ -321,20 +382,21 @@ return Object.fromEntries(new FormData(form));
 $('foodForm').onsubmit=e=>{
 e.preventDefault();
 const x=data(e.target),m=Number(x.grams)/100;
-current().food.push({
+const planned=e.submitter?.name==='plan';
+entriesFor('food',planned).push({
 name:x.name,meal:x.meal,grams:Number(x.grams),
 k:Number(x.k)*m,p:Number(x.p)*m,
 f:Number(x.f)*m,c:Number(x.c)*m
 });
 e.target.reset();
 save();
-show('home');
+if(!planned) show('home');
 };
 
 $('gymForm').onsubmit=e=>{
 e.preventDefault();
 const x=data(e.target);
-current().gym.push({
+entriesFor('gym',e.submitter?.name==='plan').push({
 name:x.name,muscle:x.muscle,
 sets:Number(x.sets),reps:Number(x.reps),
 weight:Number(x.weight)
@@ -350,15 +412,22 @@ e.target.reset();
 save();
 };
 
-Object.entries(db.profile).forEach(([k,v])=>{
-if($('profileForm').elements[k])
-$('profileForm').elements[k].value=v;
-});
+function loadProfile(){
+for(const key of ['name','k','p','f','c','water']){
+$('profileForm').elements[key].value=db.profile[key];
+}
+$('estimateForm').reset();
+for(const key of ['age','height','bodyWeight','sex','activity','direction']){
+if(db.profile.adult?.[key]!==undefined) $('estimateForm').elements[key].value=db.profile.adult[key];
+}
+clearEstimate();
+}
 
 $('profileForm').onsubmit=e=>{
 e.preventDefault();
 const x=data(e.target);
 db.profile={
+...db.profile,
 name:x.name,k:Number(x.k),p:Number(x.p),
 f:Number(x.f),c:Number(x.c),water:Number(x.water)
 };
@@ -395,7 +464,310 @@ a.click();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
+
+function entriesFor(type, planned){
+const day=current();
+if(!planned) return day[type];
+return day[type+'Plan']||(day[type+'Plan']=[]);
+}
+
+function renderPlan(day,type){
+$(type+'Plan').innerHTML=(day[type+'Plan']||[]).map((entry,i)=>{
+const detail=type==='food' ?
+  esc(entry.meal)+' · '+entry.grams+' г · '+round(entry.k)+' ккал' :
+  esc(entry.muscle)+' · '+entry.sets+' × '+entry.reps+' · '+entry.weight+' кг';
+return `<div class="item"><div><b>${esc(entry.name)}</b><small>${detail}</small></div>
+<div class="plan-actions"><button onclick="completePlan('${type}',${i})">В дневник</button>
+<button class="del" aria-label="Удалить из плана" onclick="remove('${type}Plan',${i})">×</button></div></div>`;
+}).join('')||'<p class="muted">На эту дату планов пока нет</p>';
+}
+
+function completePlan(type,index){
+const day=current();
+const [entry]=day[type+'Plan'].splice(index,1);
+if(entry){
+day[type].push(entry);
+save();
+}
+}
+
+function estimate(adult){
+const resting=10*adult.bodyWeight+6.25*adult.height-5*adult.age+(adult.sex==='male'?5:-161);
+const k=Math.round(resting*adult.activity*(1+adult.direction));
+if(k<1200) return null;
+return {k,p:Math.round(k*.25/4),f:Math.round(k*.30/9),c:Math.round(k*.45/4)};
+}
+
+let pendingEstimate;
+function clearEstimate(){
+pendingEstimate=null;
+$('applyEstimate').hidden=true;
+$('estimateResult').textContent='';
+}
+
+$('estimateForm').oninput=clearEstimate;
+$('estimateForm').onsubmit=e=>{
+e.preventDefault();
+const x=data(e.target);
+const adult={age:+x.age,height:+x.height,bodyWeight:+x.bodyWeight,
+sex:x.sex,activity:+x.activity,direction:+x.direction};
+if(!validAdult(adult)) return;
+db.profile.adult=adult;
+save();
+pendingEstimate=estimate(adult);
+$('applyEstimate').hidden=!pendingEstimate;
+if(!pendingEstimate){
+$('estimateResult').textContent='Расчёт дал слишком низкое значение. Ручные цели сохранены.';
+return;
+}
+const {k,p,f,c}=pendingEstimate;
+$('estimateResult').textContent=`${k} ккал · Б ${p} г · Ж ${f} г · У ${c} г`;
+};
+
+$('applyEstimate').onclick=()=>{
+if(!pendingEstimate) return;
+Object.assign(db.profile,pendingEstimate);
+save();
+loadProfile();
+$('estimateResult').textContent='Расчёт применён к дневным целям.';
+};
+
+function renderCharts(){
+const selected=$('day').value;
+const end=Date.parse((/^\d{4}-\d{2}-\d{2}$/.test(selected)?selected:localDate())+'T00:00:00Z');
+const dates=Array.from({length:30},(_,i)=>new Date(end-(29-i)*86400000).toISOString().slice(0,10));
+const metrics=[
+['Вес тела','кг','#b5f542',d=>d.weight],
+['Калории','ккал','#fbbf24',d=>d.food.length?totals(d).k:null],
+['Упражнения','шт.','#60a5fa',d=>d.gym.length||null]
+];
+$('charts').innerHTML=metrics.map(([label,unit,color,value])=>{
+const values=dates.flatMap((date,i)=>{
+const n=db.days[date]?value(db.days[date]):null;
+return n===null?[]:[{date,i,n}];
+});
+if(!values.length) return `<p class="muted">${label} · нет записей</p>`;
+const nums=values.map(x=>x.n), min=Math.min(...nums), max=Math.max(...nums);
+const points=values.map(({i,n})=>[8+i*304/29,max===min?42:76-(n-min)/(max-min)*68]);
+const last=values[values.length-1];
+return `<div class="chart"><div class="stat"><strong>${label}</strong><span>${round(last.n)} ${unit}</span></div>
+<svg viewBox="0 0 320 84" aria-hidden="true">
+<path d="M8 76H312" stroke="#424c42" fill="none"/>
+<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2"/>
+${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="${color}"/>`).join('')}
+</svg>
+<div class="stat muted"><span>${dates[0]}</span><span>${dates[29]}</span></div>
+<details><summary class="muted">Значения по датам</summary><ul>${values.map(({date,n})=>`<li>${date} · ${round(n)} ${unit}</li>`).join('')}</ul></details></div>`;
+}).join('');
+}
+
+const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const between=(x,min,max=Infinity)=>Number.isFinite(x)&&x>=min&&x<=max;
+const numeric=(obj,keys,min)=>keys.every(key=>between(obj[key],min));
+
+function validAdult(x){
+return isObject(x)&&Number.isInteger(x.age)&&between(x.age,18,120)&&
+between(x.height,100,250)&&between(x.bodyWeight,25,400)&&
+['female','male'].includes(x.sex)&&[1.2,1.375,1.55,1.725,1.9].includes(x.activity)&&
+[-0.1,0,0.1].includes(x.direction);
+}
+
+function validBackup(x){
+if(!isObject(x)||!isObject(x.days)||!isObject(x.profile)) return false;
+const p=x.profile;
+if(typeof p.name!=='string'||!numeric(p,['k','p','f','c','water'],1)||
+(p.adult!==undefined&&!validAdult(p.adult))) return false;
+const food=e=>isObject(e)&&typeof e.name==='string'&&typeof e.meal==='string'&&
+numeric(e,['grams'],1)&&numeric(e,['k','p','f','c'],0);
+const gym=e=>isObject(e)&&typeof e.name==='string'&&typeof e.muscle==='string'&&
+numeric(e,['sets','reps'],1)&&numeric(e,['weight'],0);
+const list=(v,check)=>Array.isArray(v)&&v.every(check);
+return Object.entries(x.days).every(([date,d])=>{
+if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+const parsed=new Date(date+'T00:00:00Z');
+return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date&&
+isObject(d)&&between(d.water,0)&&(d.weight===null||between(d.weight,1))&&
+list(d.food,food)&&list(d.gym,gym)&&
+(d.foodPlan===undefined||list(d.foodPlan,food))&&(d.gymPlan===undefined||list(d.gymPlan,gym));
+});
+}
+
+$('restoreFile').onchange=async e=>{
+const field=e.target,file=field.files[0];
+if(!file) return;
+field.disabled=true;
+const status=$('restoreStatus');
+status.textContent='';
+try{
+const restored=JSON.parse(await file.text());
+if(!validBackup(restored)) throw new Error('Файл не похож на резервную копию FitAI.');
+if(!confirm('Заменить все текущие данные данными из этой копии? При необходимости сначала экспортируй текущие записи.')) return;
+try{localStorage.setItem('fitai_v1',JSON.stringify(restored));}
+catch{throw new Error('Не удалось записать копию. Текущие данные сохранены.');}
+db=restored;
+loadProfile();
+render();
+status.textContent='Данные восстановлены.';
+}catch(error){
+status.textContent=error instanceof SyntaxError?'В файле некорректный JSON.':error.message;
+}finally{
+field.value='';
+field.disabled=false;
+}
+};
+
+
+const barcodePattern=/^(?:\d{8}|\d{12,14})$/;
+const productFields={k:'energy-kcal_100g',p:'proteins_100g',f:'fat_100g',c:'carbohydrates_100g'};
+let lookupRequest;
+
+async function lookupBarcode(code){
+if(!barcodePattern.test(code)){
+$('barcodeStatus').textContent='Введи 8, 12, 13 или 14 цифр.';
+return;
+}
+stopScan();
+lookupRequest?.abort();
+const request=new AbortController();
+lookupRequest=request;
+const timeout=setTimeout(()=>request.abort(),10000);
+const status=$('barcodeStatus');
+$('lookupButton').disabled=true;
+status.textContent='Ищу продукт…';
+try{
+const url='https://world.openfoodfacts.org/api/v2/product/'+code+
+'.json?fields=product_name_ru,product_name,nutriments';
+const response=await fetch(url,{signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+if(lookupRequest!==request) return;
+if(response.status===404){
+status.textContent='Продукт отсутствует в базе. Его можно записать вручную.';
+return;
+}
+if(!response.ok) throw new Error('HTTP '+response.status);
+const result=await response.json();
+if(lookupRequest!==request) return;
+if(!result.product){
+status.textContent='Продукт отсутствует в базе. Его можно записать вручную.';
+return;
+}
+const product=result.product;
+const form=$('foodForm').elements;
+form.name.value=product.product_name_ru||product.product_name||'';
+let incomplete=!form.name.value;
+for(const [field,key] of Object.entries(productFields)){
+const raw=product.nutriments?.[key];
+const present=(typeof raw==='number'||(typeof raw==='string'&&raw.trim()!==''))&&between(Number(raw),0);
+form[field].value=present?Number(raw):'';
+incomplete ||= !present;
+}
+status.textContent=incomplete?'Заполни недостающие данные с упаковки.':'Проверь данные с упаковки и укажи вес порции.';
+$('foodForm').scrollIntoView({block:'start'});
+}catch{
+if(lookupRequest===request) status.textContent='Поиск недоступен. Повтори попытку или введи продукт вручную.';
+}finally{
+clearTimeout(timeout);
+if(lookupRequest===request){
+lookupRequest=null;
+$('lookupButton').disabled=false;
+}
+}
+}
+
+$('barcodeForm').onsubmit=e=>{
+e.preventDefault();
+lookupBarcode($('barcode').value.trim());
+};
+
+let scannerLibrary,scanSession;
+
+function loadScanner(){
+if(scannerLibrary) return scannerLibrary;
+scannerLibrary=new Promise((resolve,reject)=>{
+const script=document.createElement('script');
+script.src='https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5';
+script.integrity='sha384-ylLhng89kD62+PVK1cjm4rAYg69zDlGrbbSfAE2Eb8Xqf8RoAQCMcRoUXZh7pAPC';
+script.crossOrigin='anonymous';
+script.referrerPolicy='no-referrer';
+script.onload=()=>resolve(window.ZXingBrowser);
+script.onerror=()=>{script.remove();reject(new Error('Scanner unavailable'));};
+document.head.append(script);
+}).catch(error=>{
+scannerLibrary=null;
+throw error;
+});
+return scannerLibrary;
+}
+
+function stopScan(){
+const session=scanSession;
+if(!session) return;
+scanSession=null;
+clearTimeout(session.timeout);
+session.stream?.getTracks().forEach(track=>track.stop());
+session.controls?.stop();
+const video=session.video;
+video.srcObject=null;
+video.hidden=true;
+$('scanButton').textContent='Камера';
+$('barcodeStatus').textContent='';
+}
+
+$('scanButton').onclick=async()=>{
+if(scanSession){
+stopScan();
+return;
+}
+const status=$('barcodeStatus');
+if(!navigator.mediaDevices?.getUserMedia){
+status.textContent='Камера недоступна. Введи цифры с упаковки.';
+return;
+}
+const oldVideo=$('scanner');
+const video=oldVideo.cloneNode();
+oldVideo.replaceWith(video);
+const session={video};
+scanSession=session;
+$('scanButton').textContent='Остановить';
+status.textContent='Запускаю камеру…';
+session.timeout=setTimeout(()=>{
+if(scanSession!==session) return;
+stopScan();
+status.textContent='Сканирование завершено. Можно попробовать снова или ввести код.';
+},45000);
+try{
+const readerApi=await loadScanner();
+if(scanSession!==session) return;
+const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+if(scanSession!==session){
+stream.getTracks().forEach(track=>track.stop());
+return;
+}
+session.stream=stream;
+video.hidden=false;
+status.textContent='Наведи камеру на штрихкод упаковки.';
+const reader=new readerApi.BrowserMultiFormatOneDReader();
+const controls=await reader.decodeFromStream(stream,video,result=>{
+const code=result?.getText();
+if(scanSession!==session||!code||!barcodePattern.test(code)) return;
+$('barcode').value=code;
+lookupBarcode(code);
+});
+if(scanSession===session) session.controls=controls;
+else controls.stop();
+}catch{
+if(scanSession!==session) return;
+stopScan();
+status.textContent='Камера недоступна. Проверь разрешение или введи штрихкод вручную.';
+}
+};
+
+window.addEventListener('pagehide',stopScan);
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden) stopScan();
+});
+
 $('day').onchange=render;
+loadProfile();
 render();
 </script>
 </body>
