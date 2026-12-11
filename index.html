@@ -173,7 +173,7 @@ a{color:#b5f542}
 </div>
 <div class="card">
 <h3>Добавить продукт</h3>
-<form id="foodForm">
+<form id="foodForm"><div id="recentBox" hidden><label for="recentFood">Повторить продукт из истории</label><select id="recentFood"></select></div>
 <label>Приём пищи</label>
 <select name="meal">
 <option>Завтрак</option>
@@ -198,13 +198,14 @@ a{color:#b5f542}
 <output id="portionTotal" class="portion-total" role="status"></output>
 <button class="full">Сохранить продукт</button>
 <button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
+<button type="button" class="secondary full" id="foodCancel" hidden>Отменить правку</button>
 </form>
 </div>
 <div class="card">
 <h3>План питания</h3><div id="foodPlan"></div>
 </div><div class="card">
 <h3>Дневник питания</h3>
-<div id="foodList"></div>
+<div id="foodList"></div><form id="foodCopy" hidden><label for="foodSource">Скопировать приём пищи</label><select id="foodSource" required></select><button class="secondary full" id="foodCopySubmit">Добавить в дневник</button><p class="muted" id="foodCopyStatus" role="status"></p></form>
 </div>
 </section>
 
@@ -233,6 +234,7 @@ a{color:#b5f542}
 </div>
 <button class="full">Сохранить</button>
 <button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
+<button type="button" class="secondary full" id="gymCancel" hidden>Отменить правку</button>
 </form>
 </div>
 <div class="card">
@@ -249,12 +251,12 @@ a{color:#b5f542}
 </div>
 <div class="card">
 <h3>Упражнения за день</h3>
-<div id="gymList"></div>
+<p id="gymVolume" class="muted"></p><div id="gymList"></div><form id="gymCopy" hidden><label for="gymSource">Повторить тренировку</label><select id="gymSource" required></select><button class="secondary full" id="gymCopySubmit">Добавить в дневник</button><p class="muted" id="gymCopyStatus" role="status"></p></form>
 </div>
 </section>
 
 <section id="progress" class="page">
-<h2>Прогресс</h2>
+<h2>Прогресс</h2><div class="card"><h3>Последние 7 дней</h3><div id="diaryWeek"></div></div>
 <div class="card">
 <h3>Вес тела</h3>
 <form id="weightForm">
@@ -415,17 +417,18 @@ $('foodList').innerHTML=d.food.map((x,i)=>`
 <div class="item"><div><b>${esc(x.name)}</b>
 <small>${esc(x.meal)} · ${x.grams} г · ${round(x.k)} ккал</small>
 <small>Б ${round(x.p)} / Ж ${round(x.f)} / У ${round(x.c)}</small>
-</div><button class="del" onclick="remove('food',${i})">×</button></div>
+</div><div class="plan-actions"><button type="button" class="secondary" onclick="editDiary('food',${i})">Изменить</button><button class="del" onclick="remove('food',${i})">×</button></div></div>
 `).join('')||'<p class="muted">Пока пусто</p>';
 
 $('gymList').innerHTML=d.gym.map((x,i)=>`
 <div class="item"><div><b>${esc(x.name)}</b>
 <small>${esc(x.muscle)} · ${x.sets} × ${x.reps} · ${x.weight} кг</small>
-</div><button class="del" onclick="remove('gym',${i})">×</button></div>
+</div><div class="plan-actions"><button type="button" class="secondary" onclick="editDiary('gym',${i})">Изменить</button><button class="del" onclick="remove('gym',${i})">×</button></div></div>
 `).join('')||'<p class="muted">Тренировок пока нет</p>';
 
 const dates=Object.keys(db.days).sort().reverse();
-if($('progress').classList.contains('active')) renderCharts();
+if($('progress').classList.contains('active')) { renderCharts(); renderDiaryWeek(); }
+renderDiaryTools(d, dates);
 $('weightList').innerHTML=dates.filter(date=>db.days[date].weight!==null).map(date=>`
 <div class="item"><span>${esc(date)}</span><b>${db.days[date].weight} кг</b></div>
 `).join('')||'<p class="muted">Нет записей</p>';
@@ -500,26 +503,186 @@ const per100=Object.fromEntries(macroKeys.map(key=>[key,e.target.elements[key].v
 const total=portionValues(grams,per100);
 if(!total) return;
 const planned=e.submitter?.name==='plan';
-entriesFor('food',planned).push({name:x.name,meal:x.meal,grams,...total});
+const editing = Boolean(diaryEdits.food);
+if (!saveDiaryEntry('food', planned, {name:x.name,meal:x.meal,grams,...total})) return;
 e.target.reset();
 $('foodEstimate').hidden=true;
 $('photoPortionHint').hidden=true;
 updatePortion();
 save();
-if(!planned) show('home');
+if(!planned && !editing) show('home');
 };
 
 $('gymForm').onsubmit=e=>{
 e.preventDefault();
 const x=data(e.target);
-entriesFor('gym',e.submitter?.name==='plan').push({
+if (!saveDiaryEntry('gym',e.submitter?.name==='plan',{
 name:x.name,muscle:x.muscle,
 sets:Number(x.sets),reps:Number(x.reps),
 weight:Number(x.weight)
-});
+})) return;
 e.target.reset();
 save();
 };
+
+const diaryEdits = {food:null,gym:null};
+const diaryHistory = {food:[],gym:[]};
+let recentProducts = [];
+const diaryDate = () => $('day').value || localDate();
+
+function setDiaryEdit(type, entry){
+  diaryEdits[type] = entry ? {date:diaryDate(),entry} : null;
+  const form = $(type+'Form');
+  const submit = form.querySelector('button:not([type="button"]):not([name="plan"])');
+  if (!submit.dataset.originalLabel) submit.dataset.originalLabel = submit.textContent;
+  submit.textContent = entry ? 'Сохранить изменения' : submit.dataset.originalLabel;
+  form.querySelector('button[name="plan"]').hidden = Boolean(entry);
+  $(type+'Cancel').hidden = !entry;
+  if (type === 'food') $('recentFood').disabled = Boolean(entry);
+}
+
+function clearDiaryEdit(type){
+  $(type+'Form').reset();
+  setDiaryEdit(type,null);
+  if (type === 'food') {
+    $('foodEstimate').hidden = true;
+    $('photoPortionHint').hidden = true;
+    updatePortion();
+  }
+}
+
+function fillDiaryFood(entry){
+  const fields = foodForm.elements;
+  fields.name.value = entry.name;
+  fields.grams.value = entry.grams;
+  for (const key of macroKeys) {
+    fields[key].value = Number((entry[key]/entry.grams*100).toPrecision(12));
+  }
+  $('foodEstimate').hidden = true;
+  $('photoPortionHint').hidden = true;
+  updatePortion();
+}
+
+function editDiary(type,index){
+  const entry = readDay()[type][index];
+  if (!entry) return;
+  setDiaryEdit(type,entry);
+  const fields = $(type+'Form').elements;
+  if (type === 'food') {
+    fields.meal.value = entry.meal;
+    fillDiaryFood(entry);
+  } else {
+    for (const key of ['name','muscle','sets','reps','weight']) fields[key].value = entry[key];
+  }
+  $(type+'Form').scrollIntoView({block:'start'});
+}
+
+function saveDiaryEntry(type,planned,entry){
+  const editing = diaryEdits[type];
+  if (!editing) {
+    entriesFor(type,planned).push(entry);
+    return true;
+  }
+  const entries = readDay()[type];
+  const index = entries.indexOf(editing.entry);
+  if (editing.date !== diaryDate() || index < 0) {
+    clearDiaryEdit(type);
+    return false;
+  }
+  entries[index] = entry;
+  setDiaryEdit(type,null);
+  return true;
+}
+
+function diaryGymVolume(entries){
+  return entries.reduce((sum,entry) => sum+entry.sets*entry.reps*entry.weight,0);
+}
+
+function renderDiaryTools(day,dates){
+  const target = diaryDate();
+  for (const type of ['food','gym']) {
+    const editing = diaryEdits[type];
+    if (editing && (editing.date !== target || !day[type].includes(editing.entry))) clearDiaryEdit(type);
+    if (!$(type).classList.contains('active')) continue;
+    const batches = [];
+    for (const date of dates) {
+      if (date >= target || !db.days[date][type].length) continue;
+      const entries = db.days[date][type];
+      if (type === 'gym') {
+        batches.push({date,label:date,entries});
+      } else {
+        const meals = new Map();
+        for (const entry of entries) {
+          if (!meals.has(entry.meal)) meals.set(entry.meal,[]);
+          meals.get(entry.meal).push(entry);
+        }
+        for (const [meal,items] of meals) batches.push({date,label:date+' · '+meal,entries:items});
+      }
+    }
+    diaryHistory[type] = batches;
+    const select = $(type+'Source');
+    select.replaceChildren(new Option('Выбрать из истории',''));
+    batches.forEach((batch,index) => select.add(new Option(batch.label+' · '+batch.entries.length,index)));
+    $(type+'Copy').hidden = !batches.length;
+    $(type+'CopySubmit').textContent = 'Добавить на '+target;
+    $(type+'CopyStatus').textContent = '';
+  }
+  if ($('food').classList.contains('active')) {
+    const products = new Map();
+    for (const date of dates) {
+      if (date > target) continue;
+      for (const item of [...db.days[date].food].reverse()) {
+        const key = item.name.trim().toLowerCase();
+        if (key && item.grams >= 1 && !products.has(key)) products.set(key,item);
+      }
+    }
+    recentProducts = [...products.values()].slice(0,20);
+    const select = $('recentFood');
+    select.replaceChildren(new Option('Выбрать продукт',''));
+    recentProducts.forEach((item,index) => select.add(new Option(item.name,index)));
+    $('recentBox').hidden = !recentProducts.length;
+  }
+  $('gymVolume').textContent = day.gym.length
+    ? 'Подходов: '+day.gym.reduce((sum,entry) => sum+entry.sets,0)+
+      ' · объём с отягощением: '+portionNumber.format(diaryGymVolume(day.gym))+' кг'
+    : '';
+}
+
+for (const type of ['food','gym']) {
+  $(type+'Cancel').onclick = () => clearDiaryEdit(type);
+  $(type+'Copy').onsubmit = event => {
+    event.preventDefault();
+    const selected = $(type+'Source').value;
+    if (selected === '') return;
+    const batch = diaryHistory[type][Number(selected)];
+    if (!batch || batch.date >= diaryDate()) return;
+    if (readDay()[type].length && !confirm('Добавить записи к существующим на '+diaryDate()+'?')) return;
+    current()[type].push(...batch.entries.map(entry => ({...entry})));
+    save();
+    $(type+'CopyStatus').textContent = 'Добавлено записей: '+batch.entries.length;
+  };
+}
+
+$('recentFood').onchange = event => {
+  const value = event.target.value;
+  if (value !== '' && !diaryEdits.food) fillDiaryFood(recentProducts[Number(value)]);
+  event.target.value = '';
+};
+
+function renderDiaryWeek(){
+  const to = diaryDate();
+  const end = Date.parse(to+'T00:00:00Z');
+  const from = new Date(end-6*86400000).toISOString().slice(0,10);
+  const days = Object.entries(db.days).filter(([date]) => date >= from && date <= to).map(([,day]) => day);
+  const foodDays = days.filter(day => day.food.length);
+  const gymDays = days.filter(day => day.gym.length);
+  const average = foodDays.length ? Math.round(foodDays.reduce((sum,day) => sum+totals(day).k,0)/foodDays.length) : null;
+  const volume = gymDays.reduce((sum,day) => sum+diaryGymVolume(day.gym),0);
+  $('diaryWeek').innerHTML = '<p class="muted">'+esc(from)+' — '+esc(to)+'</p><p>'+
+    (average === null ? 'В этом периоде нет записей о питании.' :
+      'В среднем '+average+' ккал · дней с записями: '+foodDays.length+' из 7')+
+    '</p><p>Дней с тренировками: '+gymDays.length+' · объём: '+portionNumber.format(volume)+' кг</p>';
+}
 
 $('weightForm').onsubmit=e=>{
 e.preventDefault();
@@ -666,6 +829,8 @@ if(!values.length) return `<p class="muted">${label} · нет записей</p
 const nums=values.map(x=>x.n), min=Math.min(...nums), max=Math.max(...nums);
 const points=values.map(({i,n})=>[8+i*304/29,max===min?42:76-(n-min)/(max-min)*68]);
 const last=values[values.length-1];
+const change=last.n-values[0].n;
+const trend=label==='Вес тела'&&values.length>1 ? '<p class="muted">Изменение: '+(change>0?'+':'')+round(change)+' кг</p>' : '';
 return `<div class="chart"><div class="stat"><strong>${label}</strong><span>${round(last.n)} ${unit}</span></div>
 <svg viewBox="0 0 320 84" aria-hidden="true">
 <path d="M8 76H312" stroke="#424c42" fill="none"/>
@@ -673,7 +838,7 @@ return `<div class="chart"><div class="stat"><strong>${label}</strong><span>${ro
 ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="${color}"/>`).join('')}
 </svg>
 <div class="stat muted"><span>${dates[0]}</span><span>${dates[29]}</span></div>
-<details><summary class="muted">Значения по датам</summary><ul>${values.map(({date,n})=>`<li>${date} · ${round(n)} ${unit}</li>`).join('')}</ul></details></div>`;
+${trend}<details><summary class="muted">Значения по датам</summary><ul>${values.map(({date,n})=>`<li>${date} · ${round(n)} ${unit}</li>`).join('')}</ul></details></div>`;
 }).join('');
 }
 
