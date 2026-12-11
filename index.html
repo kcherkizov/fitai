@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#101210">
+<meta name="theme-color" content="#111114">
 <title>FitAI PRO</title>
 <style>
 *{box-sizing:border-box}
@@ -14,26 +14,26 @@ body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSy
 h1{font-size:30px;margin:10px 0}
 h2{font-size:22px}
 h3{margin:0 0 15px}
-.accent{color:#b5f542}
+.accent{color:#dafa60}
 .muted{color:#919991;font-size:13px}
 .card{background:#1c211c;border:1px solid #303830;border-radius:22px;padding:18px;margin:14px 0}
 .row{display:flex;gap:10px;align-items:center}
 .row>*{flex:1;min-width:0}
 button,input,select{font:inherit;border-radius:13px;padding:13px;border:0}
-button{background:#b5f542;color:#101210;font-weight:700;cursor:pointer}
+button{background:#dafa60;color:#101210;font-weight:700;cursor:pointer}
 button.secondary{background:#303830;color:white}
 input,select{background:#292f29;color:white;width:100%;margin:6px 0;border:1px solid #3a443a;font-size:16px}
 label{font-size:13px;color:#b1bab1;display:block;margin-top:8px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#181c18;border-top:1px solid #303830;display:flex;padding:12px 3px calc(12px + env(safe-area-inset-bottom));z-index:10}
 nav button{background:none;color:#929b92;font-size:11px;padding:5px 2px;flex:1}
-nav button.active{color:#b5f542}
+nav button.active{color:#dafa60}
 nav span{display:block;font-size:23px;margin-bottom:5px}
 .page{display:none}
 .page.active{display:block}
 .ring{width:180px;height:180px;border-radius:50%;display:grid;place-items:center;margin:20px auto}
 .ring-inner{width:155px;height:155px;background:#1c211c;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .big{font-size:36px;font-weight:800}
-.bar{height:7px;background:#343c34;border-radius:20px;overflow:hidden;margin:8px 0 14px}
+.bar{height:7px;background:#373546;border-radius:20px;overflow:hidden;margin:8px 0 14px}
 .bar div{height:100%;border-radius:20px}
 .stat{display:flex;justify-content:space-between;font-size:14px}
 .item{padding:14px 0;border-bottom:1px solid #303830;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -49,12 +49,12 @@ video{display:block;width:100%;max-height:240px;background:#101210;border-radius
 .plan-actions button{padding:8px;font-size:13px}
 .chart{margin:8px 0 20px}
 .chart svg{width:100%;display:block}
-a{color:#b5f542}
+a{color:#dafa60}
 .photo-actions button{margin-top:5px}
 .photo-match{text-align:left}
 .portion-total{display:block;margin:10px 0 2px;padding:10px 12px;border-radius:13px;background:#292f29;font-size:14px;line-height:1.5}
 .photo-mode{display:flex;align-items:center;gap:8px;font-size:15px}
-.photo-mode input{width:auto;accent-color:#b5f542}
+.photo-mode input{width:auto;accent-color:#dafa60}
 #mealImage{display:block;width:100%;height:auto;max-width:512px;margin:12px auto 0;border-radius:13px;touch-action:none;background:#101210}
 .photo-dish{margin:10px 0;padding:12px;border:1px solid #3a443a;border-radius:13px;min-width:0}
 .photo-dish legend{padding:0 6px;max-width:100%;overflow-wrap:anywhere}
@@ -76,34 +76,102 @@ a{color:#b5f542}
 .weigh-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .weigh-actions button{padding:7px 9px;font-size:13px}
 .weigh-edit{width:100%}
+
+/* FitAI's mobile layout and visual system */
+:root{color-scheme:dark;--page:#111114;--surface:#1b1b20;--raised:#25252d;--line:#34343e;--ink:#f7f6fb;--muted:#aaa9b7;--lime:#dafa60;--violet:#a8a4ff}
+body{max-width:760px;margin:0 auto;background:var(--page);color:var(--ink);padding:16px clamp(14px,4vw,30px) calc(105px + env(safe-area-inset-bottom));padding-top:max(16px,env(safe-area-inset-top));font-family:system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 16px}
+.wordmark{display:flex;align-items:center;gap:7px;margin:0;font-size:clamp(23px,6.6vw,32px);font-weight:850;letter-spacing:-.08em;white-space:nowrap}
+.brand-mark{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:3px;border-radius:11px;background:var(--lime);flex:none;transform:rotate(-7deg);margin-right:3px}
+.brand-mark i{display:block;width:4px;height:16px;border-radius:4px;background:var(--page);transform:skew(-16deg)}
+.brand-mark i:first-child{height:8px}.brand-mark i:last-child{height:12px}
+.brand-pro{font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--lime);align-self:flex-start;margin-top:8px}
+#day{width:auto;min-width:132px;max-width:48%;min-height:44px;margin:0;padding:9px 10px;background:var(--surface);text-align:left;font-variant-numeric:tabular-nums}
+.page>h2{font-size:clamp(31px,8vw,48px);font-weight:820;letter-spacing:-.07em;margin:8px 0 16px;line-height:1}
+h3{font-size:19px;font-weight:760;letter-spacing:-.035em;margin:0 0 12px}
+h4{letter-spacing:-.02em}
+.muted,.item small{color:var(--muted)}
+p,.muted{line-height:1.55}
+.card{background:var(--surface);border-color:var(--line);border-radius:24px;padding:clamp(15px,4.4vw,26px);margin:12px 0}
+.energy-card{background:radial-gradient(ellipse at 93% 0%,#353148 0%,transparent 62%),#22212b;border-color:#393645;padding:clamp(15px,5vw,36px);margin-top:0}
+.energy-top{display:grid;grid-template-columns:minmax(0,1fr) clamp(112px,33vw,180px);gap:10px;align-items:center}
+.energy-label h2{font-size:clamp(29px,8.5vw,58px);letter-spacing:-.075em;line-height:.96;margin:0}
+.energy-balance{margin:12px 0 0;color:var(--lime);font-weight:700;font-size:clamp(12px,3.8vw,16px)}
+.ring{width:100%;height:auto;aspect-ratio:1;margin:0}
+.ring-inner{width:calc(100% - 13px);height:calc(100% - 13px);background:#252432}
+#cal{font-size:clamp(26px,8vw,47px);letter-spacing:-.07em;line-height:1.1}
+#goal{font-size:clamp(10px,2.9vw,13px)}
+#cal,#water,#timer,.macro-value{font-variant-numeric:tabular-nums}
+#macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:17px}
+.macro{padding:9px 7px;background:#17171fcc;border:1px solid #454253;border-radius:13px;min-width:0}
+.macro-name{color:#c6c2d5;font-size:11px;font-weight:650}
+.macro-value{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:baseline;font-size:11px;color:#c6c2d5;margin-top:3px;overflow-wrap:anywhere}
+.macro-value strong{color:var(--ink);font-size:clamp(14px,4.4vw,22px);letter-spacing:-.045em}
+.macro .bar{height:4px;margin:7px 0 1px}
+button,input,select{min-height:44px;border-radius:13px}
+button{color:#14170b;background:var(--lime);font-weight:760;line-height:1.2}
+button.secondary{color:var(--ink);background:var(--raised);border:1px solid #3d3d49}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+input,select{background:#24242b;color:var(--ink);border-color:#3c3b48;min-width:0;font-size:16px}
+label{color:#c7c5d1;font-weight:600}
+.quick-actions button{min-height:54px;text-align:left;padding:10px 12px;white-space:normal}
+.quick-actions button+button{background:#2b2839;border:1px solid #504761;color:#f0eafe}
+.quick-actions span{font-size:19px;margin-right:2px}
+.water-card{background:linear-gradient(130deg,#23243a,var(--surface) 72%);border-color:#383951}
+.water-card h3{color:#c6c3ff}
+.water-card #water{font-size:clamp(23px,7vw,34px);letter-spacing:-.05em}
+.water-card button:not(.secondary){background:#c9c6ff;color:#211d43}
+.water-card .row{gap:6px}
+.water-card .row button{padding-inline:6px}
+.item{border-color:var(--line);min-width:0}
+.item:last-child{border-bottom:0}
+.item .plan-actions{max-width:48%;flex-wrap:wrap;justify-content:flex-end}
+.plan-actions button{min-height:44px}
+button.del{background:#3a2531;color:#ffadba}
+.portion-total{background:#292c20;border:1px solid #454e30;color:#eef6cd}
+.photo-dish,.plate-controls,.photo-dish .weight-controls,.photo-dish .weight-calibration{border-color:var(--line)}
+#recentBox,#foodCopy,#gymCopy{padding:8px 12px 0;border:1px solid var(--line);border-radius:15px;margin-top:12px;background:#202027}
+.chart{padding:12px;border:1px solid var(--line);border-radius:16px}
+nav{left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 20px),680px);bottom:max(9px,env(safe-area-inset-bottom));padding:5px;gap:3px;border:1px solid #393944;border-radius:21px;background:#1e1e27f5;box-shadow:0 8px 32px #0008;backdrop-filter:blur(16px)}
+nav button{color:#c4c0cf;min-width:0;padding:5px 2px 6px;border-radius:15px;font-size:clamp(9px,2.75vw,12px)}
+nav button.active{background:var(--lime);color:#171a0d}
+nav span{font-size:20px;line-height:1;margin-bottom:4px;filter:grayscale(1)}
+nav button.active span{filter:grayscale(1) brightness(.42)}
+@media(max-width:350px){.brand-mark{width:28px;height:28px}.brand-pro{display:none}.energy-top{grid-template-columns:minmax(0,1fr) 106px}.quick-actions button{padding-inline:7px;font-size:14px}}
+@media(min-width:650px){.energy-top{grid-template-columns:minmax(0,1fr) 180px}.macro{padding:13px 15px}.quick-actions button{padding-inline:20px}}
 </style>
 </head>
 <body>
 <header>
-<div class="muted">ТВОЙ ПЕРСОНАЛЬНЫЙ ФИТНЕС</div>
-<h1>FitAI <span class="accent">PRO</span></h1>
+<h1 class="wordmark"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>FitAI<span class="brand-pro">PRO</span></h1>
 <input type="date" id="day" aria-label="Дата дневника">
 </header>
 
 <section id="home" class="page active">
-<div class="card">
-<h3>Энергия за день</h3>
+<div class="card energy-card">
+<div class="energy-top">
+<div class="energy-label">
+<h2>Энергия<br>за день</h2>
+<p id="energyBalance" class="energy-balance"></p>
+</div>
 <div class="ring" id="ring">
 <div class="ring-inner">
 <div class="big" id="cal">0</div>
 <div class="muted" id="goal"></div>
 </div>
 </div>
+</div>
 <div id="macros"></div>
 </div>
-<div class="row">
-<button onclick="show('food')">＋ Еда</button>
-<button onclick="show('gym')">＋ Тренировка</button>
+<div class="row quick-actions">
+<button onclick="show('food')"><span aria-hidden="true">＋</span> Еда</button>
+<button onclick="show('gym')"><span aria-hidden="true">＋</span> Тренировка</button>
 </div>
-<div class="card">
-<h3>💧 Водный баланс</h3>
+<div class="card water-card">
+<h3>Вода</h3>
 <div class="big" id="water">0 мл</div>
-<div class="bar"><div id="waterbar" style="background:#60a5fa"></div></div>
+<div class="bar"><div id="waterbar" style="background:#a8a4ff"></div></div>
 <div class="row">
 <button onclick="addWater(250)">+250 мл</button>
 <button onclick="addWater(500)">+500 мл</button>
@@ -400,14 +468,18 @@ renderPlan(d,'food');
 renderPlan(d,'gym');
 $('cal').textContent=Math.round(t.k);
 $('goal').textContent='из '+p.k+' ккал';
-$('ring').style.background=`conic-gradient(#b5f542 ${percent(t.k,p.k)}%,#343c34 0)`;
+const caloriesLeft = Math.round(p.k-t.k);
+$('energyBalance').textContent = caloriesLeft > 0 ? 'Осталось '+caloriesLeft+' ккал' :
+  caloriesLeft < 0 ? 'Сверх цели '+Math.abs(caloriesLeft)+' ккал' : 'Цель достигнута';
+$('ring').style.background=`conic-gradient(#dafa60 ${percent(t.k,p.k)}%,#373546 0)`;
 $('macros').innerHTML=[
-['Белки','p','#b5f542'],
-['Жиры','f','#fbbf24'],
-['Углеводы','c','#60a5fa']
+['Белки','p','#dafa60'],
+['Жиры','f','#ffae77'],
+['Углеводы','c','#a8a4ff']
 ].map(([n,key,color])=>`
-<div class="stat"><span>${n}</span><span>${round(t[key])} / ${p[key]} г</span></div>
-<div class="bar"><div style="width:${percent(t[key],p[key])}%;background:${color}"></div></div>
+<div class="macro"><div class="macro-name">${n}</div>
+<div class="macro-value"><strong>${round(t[key])}</strong> <span>/ ${p[key]} г</span></div>
+<div class="bar"><div style="width:${percent(t[key],p[key])}%;background:${color}"></div></div></div>
 `).join('');
 $('water').textContent=d.water+' / '+p.water+' мл';
 $('waterbar').style.width=percent(d.water,p.water)+'%';
@@ -816,9 +888,9 @@ const selected=$('day').value;
 const end=Date.parse((/^\d{4}-\d{2}-\d{2}$/.test(selected)?selected:localDate())+'T00:00:00Z');
 const dates=Array.from({length:30},(_,i)=>new Date(end-(29-i)*86400000).toISOString().slice(0,10));
 const metrics=[
-['Вес тела','кг','#b5f542',d=>d.weight],
-['Калории','ккал','#fbbf24',d=>d.food.length?totals(d).k:null],
-['Упражнения','шт.','#60a5fa',d=>d.gym.length||null]
+['Вес тела','кг','#dafa60',d=>d.weight],
+['Калории','ккал','#ffae77',d=>d.food.length?totals(d).k:null],
+['Упражнения','шт.','#a8a4ff',d=>d.gym.length||null]
 ];
 $('charts').innerHTML=metrics.map(([label,unit,color,value])=>{
 const values=dates.flatMap((date,i)=>{
@@ -1476,8 +1548,8 @@ for(const dish of mealFields.values()) refreshPhotoWeight(dish);
 function drawMealSelection(){
 const context=mealCanvas.getContext('2d',{alpha:false});
 context.putImageData(mealImage,0,0);
-context.strokeStyle='#b5f542';
-context.fillStyle='#b5f542';
+context.strokeStyle='#dafa60';
+context.fillStyle='#dafa60';
 context.lineWidth=3;
 const area=marking?.dish&&selection?selection:markedArea;
 if(selection&&selection!==area) context.strokeRect(selection.x,selection.y,selection.width,selection.height);
@@ -1492,14 +1564,14 @@ if(dish.bounds&&dish.bounds!==area) drawDishBoundary(context,dish.bounds);
 context.setLineDash([]);
 if(corner) context.fillRect(corner.x-3,corner.y-3,6,6);
 if(plateLine){
-context.strokeStyle='#60a5fa';
+context.strokeStyle='#a8a4ff';
 context.beginPath();
 context.moveTo(plateLine.a.x,plateLine.a.y);
 context.lineTo(plateLine.b.x,plateLine.b.y);
 context.stroke();
 }
 if(referenceStart){
-context.fillStyle='#60a5fa';
+context.fillStyle='#a8a4ff';
 context.fillRect(referenceStart.x-3,referenceStart.y-3,6,6);
 }
 if(area) drawDishBoundary(context,area);
@@ -1507,7 +1579,7 @@ refreshScanButtons();
 }
 
 function drawDishBoundary(context,area){
-context.strokeStyle='#b5f542';
+context.strokeStyle='#dafa60';
 context.beginPath();
 context.ellipse(area.x+area.width/2,area.y+area.height/2,area.width/2,area.height/2,0,0,2*Math.PI);
 context.stroke();
