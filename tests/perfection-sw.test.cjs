@@ -7,11 +7,11 @@ const {createHash}=require('node:crypto');
 const scope='https://owner.github.io/fitai/';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const bytes={
- './':'<!DOCTYPE html><meta name="fitai-build" content="8.0.0"><script src="./ultra.js?v=8.0.0"></script>',
- './ultra.js?v=8.0.0':'console.log("7.5")',
- './style.css?v=8.0.0':'body{}',
+ './':'<!DOCTYPE html><meta name="fitai-build" content="9.0.0"><script src="./ultra.js?v=9.0.0"></script>',
+ './ultra.js?v=9.0.0':'console.log("7.5")',
+ './style.css?v=9.0.0':'body{}',
 };
-const types={'./':'text/html;charset=UTF-8','./ultra.js?v=8.0.0':'application/javascript','./style.css?v=8.0.0':'text/css'};
+const types={'./':'text/html;charset=UTF-8','./ultra.js?v=9.0.0':'application/javascript','./style.css?v=9.0.0':'text/css'};
 const relative=x=>new URL(x).href.replace(scope,'./');
 const key=x=>typeof x==='string'?x:x.url;
 const basic=(str,type,status=200)=>{
@@ -50,7 +50,7 @@ function sample(caches=new MemoryCaches(),override){
   .replace('const NAV_TIMEOUT=1200','const NAV_TIMEOUT=35');
  vm.runInNewContext(source,{URL,Request,Response,caches,self,fetch,setTimeout,clearTimeout,AbortController,TextDecoder,Uint8Array,crypto});
  const event=(type,props={})=>{let done;events[type]({...props,waitUntil:p=>{done=p},respondWith:p=>{done=p}});return done;};
- return {caches,event,traces,get claims(){return claims},get skips(){return skips},cacheName:'fitai-sw:'+scope+':8.0.0-aaaa11112222'};
+ return {caches,event,traces,get claims(){return claims},get skips(){return skips},cacheName:'fitai-sw:'+scope+':9.0.0-aaaa11112222'};
 }
 async function legacy(caches,name,scopeForCache=scope,{oldExtra=false,missing=false}={}){
  const version=name.replace('fitai-ultra-','');
@@ -86,7 +86,7 @@ test('HTML network timeout aborts body read and returns same-release shell; neve
    options.signal.addEventListener('abort',()=>{aborted=true;});
    return new Promise(()=>{});
   }
-  if(phase==='future')return basic('<meta name="fitai-build" content="9.0.0">','text/html');
+  if(phase==='future')return basic('<meta name="fitai-build" content="10.0.0">','text/html');
   return next();
  });
  await t.event('install');
@@ -119,7 +119,7 @@ test('activation adopts one complete prior scoped cache, leaves unrelated cache 
  const notOld=await t.event('fetch',{request:request('./removed-feature.js?v=5.0.1')});
  assert.equal(notOld.status,503);
  assert.equal(t.event('fetch',{request:request('/other/lib.js?v=6.0.0')}),undefined);
- assert.equal(t.event('fetch',{request:request('https://cdn.example.com/file.js?v=8.0.0')}),undefined);
+ assert.equal(t.event('fetch',{request:request('https://cdn.example.com/file.js?v=9.0.0')}),undefined);
  assert.equal(t.event('fetch',{request:request('./','navigate','POST')}),undefined);
 });
 test('if current shell has been purged and network is down, can use a visible prior build rather than a mixed shell',async()=>{
@@ -144,8 +144,8 @@ test('cache miss of active script cannot serve stale same-type resource',async()
  let deployFinished=false;
  const t=sample(undefined,(p,_opts,next)=>deployFinished&&p.includes('ultra.js')?basic('old app!','application/javascript'):next());
  await t.event('install');const c=await t.caches.open(t.cacheName);
- await c.delete(scope+'ultra.js?v=8.0.0');deployFinished=true;
- const v=await t.event('fetch',{request:request('./ultra.js?v=8.0.0')});
+ await c.delete(scope+'ultra.js?v=9.0.0');deployFinished=true;
+ const v=await t.event('fetch',{request:request('./ultra.js?v=9.0.0')});
  assert.equal(v.status,503);
- assert.equal(await c.match(scope+'ultra.js?v=8.0.0'),undefined);
+ assert.equal(await c.match(scope+'ultra.js?v=9.0.0'),undefined);
 });
