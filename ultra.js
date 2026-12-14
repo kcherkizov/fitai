@@ -1,7 +1,7 @@
 /* FitAI PRO 5.0 ELITE — additive local features; legacy fitai_v1 remains canonical. */
 (()=>{'use strict';
 const q=id=>document.getElementById(id);
-const ver='5.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const ver='5.0.1', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fmt=x=>num.format(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const vals=(a)=>Array.isArray(a)?a:[];
@@ -807,7 +807,7 @@ function initPWA(){
  document.body.append(control);
  let reloadArmed=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloadArmed) location.reload()});
- navigator.serviceWorker.register('./sw.js?v=5.0.0').then(reg=>{
+ navigator.serviceWorker.register('./sw.js?v=5.0.1').then(reg=>{
   const ready=w=>{if(!w||!navigator.serviceWorker.controller)return;control.hidden=false;control.replaceChildren(M('span','Доступна новая версия FitAI.'),B('Обновить',()=>{reloadArmed=true;w.postMessage({type:'FITAI_ACTIVATE'})},'u-primary'))};
   ready(reg.waiting);
   reg.onupdatefound=()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')ready(w)})};
@@ -823,6 +823,7 @@ function refresh(){
  if(page==='progress'){U.calendar?.();U.analytics?.();U.records?.();U.measures?.();U.recovery?.();U.achievements?.()}
  U.photos?.(page);
  for(const mod of elite)mod?.refresh?.(page);
+ loadOnVisit(page);
 }
 function editSavedSet(i,j){
  const date=dateSel(),saved=db.days[date]?.gym[i],item=saved?.setDetails?.[j];if(!validSet(item))return;
@@ -845,13 +846,51 @@ settingsCard(q('ultra-profile'));
 intelligence=window.initFitIntelligence?.({M,B,title,details,row,line,field,q,db:()=>db,state,change,needDay,fmt,shownWeight,today,effectiveGoals,show,tell});
 const eliteCtx={M,B,title,details,row,line,field,q,db:()=>db,state,change,needDay,fmt,shownWeight,today,dateSel,show,tell,render,library,begin,finishSession,settings,activeElapsed,vibe,download,effectiveGoals,pictureTask,picturesDB};
 elite.push(window.FitEliteInterface?.init(eliteCtx));
-const live=window.initEliteLive?.(eliteCtx);
-if(live)q('home').querySelector('.quick-actions')?.append(B('LIVE',()=>live.open(),'u-primary'));
-elite.push(live,window.initEliteNutrition?.(eliteCtx),window.initEliteReport?.(eliteCtx));
-const voice=window.FitEliteVoice?.init({...eliteCtx,live});
-elite.push(voice);
-window.FitEliteBackup?.init(eliteCtx);
-live?.voiceHost?.addEventListener('fitai-live-closed',()=>voice?.cancel());
+const loadedElite=new Map();
+function openElite(key,file,build){
+ if(loadedElite.has(key))return loadedElite.get(key);
+ const promise=new Promise((ok,fail)=>{
+  const script=M('script');script.src='./'+file+'.js?v='+ver;
+  script.onload=ok;script.onerror=()=>{script.remove();fail(Error('FitAI module'));};
+  document.head.append(script);
+ }).then(async()=>{
+  const mod=await build();
+  if(mod!==undefined){elite.push(mod);mod?.refresh?.(document.querySelector('.page.active')?.id);}
+  return mod;
+ }).catch(error=>{loadedElite.delete(key);throw error;});
+ loadedElite.set(key,promise);return promise;
+}
+const loadLive=()=>openElite('live','elite-live',()=>window.initEliteLive(eliteCtx));
+const loadVoice=()=>openElite('voice','elite-voice',async()=>{
+ const live=await loadLive();
+ const voice=window.FitEliteVoice.init({...eliteCtx,live});
+ live.voiceHost?.addEventListener('fitai-live-closed',()=>voice.cancel());
+ return voice;
+});
+let previousPage;
+const panelStatus=new Map();
+function loadOnVisit(page){
+ const old=previousPage;previousPage=page;
+ if(old===page)return;
+ const tasks={
+  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice()])],
+  food:['ultra-food',()=>Promise.all([openElite('nutrition','elite-nutrition',()=>window.initEliteNutrition(eliteCtx)),loadVoice()])],
+  progress:['ultra-progress',()=>openElite('report','elite-report',()=>window.initEliteReport(eliteCtx))],
+  profile:['ultra-profile',()=>openElite('backup','elite-backup',()=>{window.FitEliteBackup.init(eliteCtx);return null;})]
+ };
+ if(!tasks[page]||panelStatus.get(page)==='ready'||panelStatus.get(page)==='loading')return;
+ const [host,start]=tasks[page];
+ panelStatus.set(page,'loading');
+ const status=M('p','Открываю инструменты ELITE…','muted');status.setAttribute('role','status');q(host).append(status);
+ start().then(()=>{panelStatus.set(page,'ready');status.remove();}).catch(()=>{
+  panelStatus.delete(page);
+  status.replaceChildren(M('span','Инструменты ELITE ещё недоступны. Обычный дневник работает. '),B('Повторить загрузку',()=>{status.remove();previousPage=null;loadOnVisit(page);}));
+ });
+}
+q('home').querySelector('.quick-actions')?.append(B('LIVE',async()=>{
+ try{const live=await loadLive();if(q('home').classList.contains('active')||q('gym').classList.contains('active'))live.open();}
+ catch{tell('Не удалось открыть LIVE. Обычная тренировка доступна в Зале.');}
+},'u-primary'));
 navIcons();sourceText();refresh();initPWA();refreshTimers();
 setInterval(refreshTimers,500);document.addEventListener('visibilitychange',refreshTimers);
 })();
