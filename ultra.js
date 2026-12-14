@@ -1,7 +1,7 @@
 /* FitAI PRO 3.0 ULTRA — additive local features; legacy fitai_v1 remains canonical. */
 (()=>{'use strict';
 const q=id=>document.getElementById(id);
-const ver='3.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const ver='3.0.1', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fmt=x=>num.format(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const vals=(a)=>Array.isArray(a)?a:[];
@@ -778,7 +778,7 @@ function initPWA(){
  document.body.append(control);
  let reloadArmed=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloadArmed) location.reload()});
- navigator.serviceWorker.register('./sw.js?v=3.0.0').then(reg=>{
+ navigator.serviceWorker.register('./sw.js?v=3.0.1').then(reg=>{
   const ready=w=>{if(!w||!navigator.serviceWorker.controller)return;control.hidden=false;control.replaceChildren(M('span','Доступна новая версия FitAI.'),B('Обновить',()=>{reloadArmed=true;w.postMessage({type:'FITAI_ACTIVATE'})},'u-primary'))};
   ready(reg.waiting);
   reg.onupdatefound=()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')ready(w)})};
@@ -791,7 +791,20 @@ function refresh(){
  if(q('gym').classList.contains('active')){renderSession();U.refreshLibrary?.();U.refreshTemplates?.()}
  if(q('progress').classList.contains('active')){U.calendar?.();U.analytics?.();U.records?.();U.measures?.();U.recovery?.();U.achievements?.()}
 }
-window.FitUltra={refresh,validateBackup,foodMetadata,setFoodExtras,useBarcodeCache,barcodeProduct,effectiveGoals,sourceText,adjustWater};
+function editSavedSet(i,j){
+ const date=dateSel(),saved=db.days[date]?.gym[i],item=saved?.setDetails?.[j];if(!validSet(item))return;
+ const prevWeight=settings().unit==='lb'?Math.round(item.weight*2.20462262*1000)/1000:item.weight;
+ const text=prompt((settings().unit==='lb'?'Вес в фунтах':'Вес в кг')+'; повторы. Разделитель — точка с запятой.',prevWeight+'; '+item.reps);if(text===null)return;
+ const [w,r,...extra]=text.split(';').map(x=>x.trim().replace(',','.'));
+ if(extra.length||!/^\d+(?:\.\d+)?$/.test(w)||!/^\d+$/.test(r||'')){tell('Пример: 45,5; 8.');return}
+ const replacement={...item,weight:Math.round(toKg(Number(w))*1000)/1000,reps:Number(r)};if(!validSet(replacement)){tell('Проверь вес и повторы.');return}
+ if(diaryEdits.gym)clearDiaryEdit('gym');
+ if(change((u,next)=>{const a=next.days[date]?.gym[i];if(!a?.setDetails?.[j])return false;a.setDetails[j]=replacement;
+   const peak=(a.setDetails.filter(x=>x.kind!=='Разминка').sort((x,y)=>y.weight-x.weight||y.reps-x.reps)[0]||a.setDetails[0]);
+   a.sets=a.setDetails.length;a.reps=peak.reps;a.weight=peak.weight;
+ }))tell('Подход обновлён. Остальные подходы сохранены.');
+}
+window.FitUltra={refresh,validateBackup,foodMetadata,setFoodExtras,useBarcodeCache,barcodeProduct,effectiveGoals,sourceText,adjustWater,editSavedSet};
 initHome();catalogCard(q('ultra-food'));sessionCard(q('ultra-gym'));libraryCard(q('ultra-gym'));templatesCard(q('ultra-gym'));
 calendarCard(q('ultra-progress'));analyticsCard(q('ultra-progress'));recordCard(q('ultra-progress'));
 measuresCard(q('ultra-progress'));recoveryCard(q('ultra-progress'));achievementsCard(q('ultra-progress'));if('indexedDB'in window&&typeof URL.createObjectURL==='function')photoCard(q('ultra-progress'));

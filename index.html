@@ -10,7 +10,7 @@
 <title>FitAI PRO 3.0 ULTRA</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./fitai-icon-192.png">
-<link rel="stylesheet" href="./ultra.css?v=3.0.0">
+<link rel="stylesheet" href="./ultra.css?v=3.0.1">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
@@ -319,6 +319,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <div><label>Повторы</label><input name="reps" type="number" min="1" required value="10"></div>
 <div><label>Вес, кг</label><input name="weight" type="number" min="0" step="any" required value="0"></div>
 </div>
+<p id="gymDetailsHint" class="muted" hidden>Подходы сохранены отдельно. Меняй вес или повторы через «Подходы» в записи дневника.</p>
 <button class="full">Сохранить</button>
 <button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
 <button type="button" class="secondary full" id="gymCancel" hidden>Отменить правку</button>
@@ -518,7 +519,8 @@ $('foodList').innerHTML=d.food.map((x,i)=>`
 
 $('gymList').innerHTML=d.gym.map((x,i)=>`
 <div class="item"><div><b>${esc(x.name)}</b>
-<small>${esc(x.muscle)} · ${x.sets} × ${x.reps} · ${x.weight} кг</small>
+<small>${esc(x.muscle)} · ${x.setDetails?.length ? x.setDetails.length+' подходов · '+round(diaryGymVolume([x]))+' кг объёма' : x.sets+' × '+x.reps+' · '+x.weight+' кг'}</small>
+${x.setDetails?.length ? '<details class="u-extra"><summary>Подходы</summary>'+x.setDetails.map((s,j)=>`<div class="stat"><span>${esc(s.kind)} · ${s.reps} × ${s.weight} кг</span><button type="button" class="secondary" onclick="window.FitUltra?.editSavedSet(${i},${j})">Править</button></div>`).join('')+'</details>' : ''}
 </div><div class="plan-actions"><button type="button" class="secondary" onclick="editDiary('gym',${i})">Изменить</button><button class="del" onclick="remove('gym',${i})">×</button></div></div>
 `).join('')||'<p class="muted">Тренировок пока нет</p>';
 
@@ -616,11 +618,11 @@ if(!planned && !editing) show('home');
 $('gymForm').onsubmit=e=>{
 e.preventDefault();
 const x=data(e.target);
-if (!saveDiaryEntry('gym',e.submitter?.name==='plan',{
-name:x.name,muscle:x.muscle,
-sets:Number(x.sets),reps:Number(x.reps),
-weight:Number(x.weight)
-})) return;
+const edited=diaryEdits.gym?.entry;
+const detail=Array.isArray(edited?.setDetails)&&edited.setDetails.length;
+const updated=detail?{...edited,name:x.name,muscle:x.muscle}:{
+name:x.name,muscle:x.muscle,sets:Number(x.sets),reps:Number(x.reps),weight:Number(x.weight)};
+if(!saveDiaryEntry('gym',e.submitter?.name==='plan',updated)) return;
 e.target.reset();
 save();
 };
@@ -639,7 +641,12 @@ function setDiaryEdit(type, entry){
   form.querySelector('button[name="plan"]').hidden = Boolean(entry);
   $(type+'Cancel').hidden = !entry;
   if (type === 'food') $('recentFood').disabled = Boolean(entry);
-  if (type === 'gym') renderWorkoutPick();
+  if (type === 'gym') {
+    const detailed=Array.isArray(entry?.setDetails)&&entry.setDetails.length>0;
+    for(const key of ['sets','reps','weight']) form.elements[key].readOnly=detailed;
+    $('gymDetailsHint').hidden=!detailed;
+    renderWorkoutPick();
+  }
 }
 
 function clearDiaryEdit(type){
@@ -2496,6 +2503,6 @@ $('workoutQuickFill').addEventListener('click',()=>{
 
 render();
 </script>
-<script src="./ultra.js?v=3.0.0"></script>
+<script src="./ultra.js?v=3.0.1"></script>
 </body>
 </html>

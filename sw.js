@@ -1,6 +1,6 @@
-const CACHE='fitai-ultra-3.0.0';
+const CACHE='fitai-ultra-3.0.1';
 const root=new URL(self.registration.scope);
-const assets=['./','./ultra.css?v=3.0.0','./ultra.js?v=3.0.0','./photo-geometry.js?v=2','./food-photo.js','./manifest.webmanifest','./fitai-icon-192.png','./fitai-icon-512.png'].map(x=>new URL(x,root).href);
+const assets=['./','./ultra.css?v=3.0.1','./ultra.js?v=3.0.1','./photo-geometry.js?v=2','./food-photo.js','./manifest.webmanifest','./fitai-icon-192.png','./fitai-icon-512.png'].map(x=>new URL(x,root).href);
 const approved=new Set(assets);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(async c=>{
   for(const url of assets){
