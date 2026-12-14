@@ -44,7 +44,7 @@ const FILES=[
  './fitai-icon-512.png',
 ];
 // Generated after all release files are final. See the release build instructions.
-const RELEASE_ID='65e99e966dc12911009f';
+const RELEASE_ID='917bc1aca812a38f2215';
 const RELEASE_SHA={
  "./": "bf3270f5300fdf4d305a2cc8da888dfca3a5eeb610f29dcf39fd39fe29ddb661",
  "./ultra.css?v=10.0.0": "17589a362251179b376066b6fac4b538481ae81a634cc0c202c3590d17eb2cee",
@@ -70,7 +70,7 @@ const RELEASE_SHA={
  "./neural-ocr.js?v=10.0.0": "72fa6d7075c8210f6285895f27ce1714a3d1c6ac6ba03a707af5e71af50f502e",
  "./neural-ocr.css?v=10.0.0": "aca51a770312fed74cbdb62ab778ce7b68a5885883e2650e62dd68a2818c52db",
  "./neural-facts.js?v=10.0.0": "a576be9ca701be4ff667fc619653a2c5c6954cbe78085bb06c414add9401b145",
- "./connect-data.js?v=10.0.0": "635c0ded6d939322d0a02048c9f41f6fe8849cdf4b601d1759245574834c0885",
+ "./connect-data.js?v=10.0.0": "e1b4cfe67517da0bd34bb4892828b5d840905ee727067bc7218041ce0f27a626",
  "./connect-data.css?v=10.0.0": "1da21e9835ea43cba9c309e54de48667e33b024a943e2d240824f4af7c3849d2",
  "./athlete-cycles.js?v=10.0.0": "b9dc785953f547bb0841e989f0d4111f0ca7feecb77b4ce08ac8e3651e1d3c95",
  "./athlete-cycles.css?v=10.0.0": "b4a1afac044fef0bc6c95d5d0f30682ec2b1636303c6e3b4cafc37a29019f5e5",
@@ -247,8 +247,13 @@ async function staticResource(r,u){
 self.addEventListener('install',e=>e.waitUntil(installShell()));
 self.addEventListener('activate',e=>e.waitUntil(activateShell()));
 self.addEventListener('message',e=>{
- if(e.data?.type!=='FITAI_ACTIVATE')return;
+ const type=e.data?.type;
+ if(type!=='FITAI_ACTIVATE'&&type!=='FITAI_CACHE_INFO')return;
  try{if(e.source?.url&&!sameScope(new URL(e.source.url)))return;}catch{return;}
+ if(type==='FITAI_CACHE_INFO'){
+  if(e.source?.url)e.ports?.[0]?.postMessage({version:VERSION,scope:root.href,cache:CACHE});
+  return;
+ }
  e.waitUntil(self.skipWaiting());
 });
 self.addEventListener('fetch',e=>{

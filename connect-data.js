@@ -115,10 +115,17 @@ function init(ctx){
  async function eligible(){
   if(!navigator.serviceWorker?.controller||!('caches' in window))return [];
   const controller=navigator.serviceWorker.controller, reg=await navigator.serviceWorker.getRegistration();
-  if(!reg||reg.active!==controller)return [];
-  const v=w=>w?new URL(w.scriptURL).searchParams.get('v'):null;
-  const current=v(controller);
-  if(!current||current!==document.querySelector('meta[name="fitai-build"]')?.content)return [];
+  if(!reg||reg.active!==controller||reg.waiting||reg.installing||!('MessageChannel'in window))return [];
+  const prefix='fitai-sw:'+reg.scope+':';
+  const info=await new Promise(ok=>{
+   const channel=new MessageChannel();
+   const finish=v=>{clearTimeout(timer);channel.port1.close();ok(v);};
+   const timer=setTimeout(()=>finish(null),900);
+   channel.port1.onmessage=e=>finish(e.data);
+   try{controller.postMessage({type:'FITAI_CACHE_INFO'},[channel.port2]);}catch{finish(null);}
+  });
+  const current=info?.version;
+  if(!current||info.scope!==reg.scope||cacheVersion(info.cache||'',reg.scope)!==current||current!==document.querySelector('meta[name="fitai-build"]')?.content)return [];
   const names=await caches.keys();
   if(navigator.serviceWorker.controller!==controller)return [];
   const safe=[];
@@ -130,7 +137,8 @@ function init(ctx){
    try{const meta=await marker?.json();if(meta?.scope!==reg.scope||meta.version!==ver)continue;}catch{continue;}
    safe.push(name);
   }
-  return retired(safe,reg.scope,current,[v(reg.active),v(reg.waiting),v(reg.installing)].filter(Boolean));
+  if(navigator.serviceWorker.controller!==controller||reg.waiting||reg.installing)return [];
+  return retired(safe,reg.scope,current,[current]);
  }
  const clear=B('Удалить только старые кэши FitAI',async()=>{
   clear.disabled=true;

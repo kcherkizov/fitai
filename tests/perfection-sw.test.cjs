@@ -139,6 +139,11 @@ test('only an affirmative scoped message activates, never an unsolicited worker 
  assert.equal(t.skips,0);
  t.event('message',{source:{url:scope},data:{type:'FITAI_ACTIVATE'}});
  assert.equal(t.skips,1);
+ let reply;
+ t.event('message',{source:{url:'https://owner.github.io/other/'},data:{type:'FITAI_CACHE_INFO'},ports:[{postMessage:x=>reply=x}]});
+ assert.equal(reply,undefined);
+ t.event('message',{source:{url:scope},data:{type:'FITAI_CACHE_INFO'},ports:[{postMessage:x=>reply=x}]});
+ assert.equal(reply.version,'10.0.0');assert.equal(reply.cache,t.cacheName);
 });
 test('cache miss of active script cannot serve stale same-type resource',async()=>{
  let deployFinished=false;
