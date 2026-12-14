@@ -7,7 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#111114">
-<title>FitAI PRO</title>
+<title>FitAI PRO 3.0 ULTRA</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./fitai-icon-192.png">
+<link rel="stylesheet" href="./ultra.css?v=3.0.0">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
@@ -140,6 +143,15 @@ nav span{font-size:20px;line-height:1;margin-bottom:4px;filter:grayscale(1)}
 nav button.active span{filter:grayscale(1) brightness(.42)}
 @media(max-width:350px){.brand-mark{width:28px;height:28px}.brand-pro{display:none}.energy-top{grid-template-columns:minmax(0,1fr) 106px}.quick-actions button{padding-inline:7px;font-size:14px}}
 @media(min-width:650px){.energy-top{grid-template-columns:minmax(0,1fr) 180px}.macro{padding:13px 15px}.quick-actions button{padding-inline:20px}}
+
+.workout-repeat{padding:10px 0 12px;border-bottom:1px solid #373546;margin-bottom:12px}
+.workout-repeat label,#workoutProgressChoice{margin-top:7px}
+.workout-repeat button{min-height:44px}
+#workoutProgressSummary .stat{gap:10px;overflow-wrap:anywhere}
+#workoutProgressSummary .stat span{text-align:right}
+.workout-trend{list-style:none;padding:0;margin:13px 0 0;display:grid;gap:8px}
+.workout-trend li{display:grid;grid-template-columns:62px minmax(20px,1fr) minmax(48px,auto);align-items:center;gap:8px;font-size:13px}
+.workout-trend meter{width:100%;height:13px;accent-color:#dafa60}
 </style>
 </head>
 <body>
@@ -148,7 +160,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <input type="date" id="day" aria-label="Дата дневника">
 </header>
 
-<section id="home" class="page active">
+<section id="home" class="page active"><div id="ultra-home"></div>
 <div class="card energy-card">
 <div class="energy-top">
 <div class="energy-label">
@@ -184,7 +196,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 </div>
 </section>
 
-<section id="food" class="page">
+<section id="food" class="page"><div id="ultra-food"></div>
 <h2>Питание</h2>
 <div class="card">
 <h3>Еда по фото</h3>
@@ -247,7 +259,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <option>Завтрак</option>
 <option>Обед</option>
 <option>Ужин</option>
-<option>Перекус</option>
+<option>Перекус</option><option>До тренировки</option><option>После тренировки</option>
 </select>
 <label>Название продукта</label>
 <input name="name" required placeholder="Например, куриная грудка">
@@ -263,6 +275,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <div><label for="portionFat">Жиры, г</label><input id="portionFat" name="f" type="number" min="0" step="any" required></div>
 <div><label for="portionCarbs">Углеводы, г</label><input id="portionCarbs" name="c" type="number" min="0" step="any" required></div>
 </div>
+<details class="u-extra"><summary>Клетчатка, сахар и соль (на 100 г)</summary><div class="row"><label>Клетчатка, г<input name="fiber100" type="number" step="any" min="0"></label><label>Сахар, г<input name="sugar100" type="number" step="any" min="0"></label><label>Соль, г<input name="salt100" type="number" step="any" min="0"></label></div><p class="muted" id="u-food-source"></p></details>
 <output id="portionTotal" class="portion-total" role="status"></output>
 <button class="full">Сохранить продукт</button>
 <button class="secondary full" name="plan" value="1">Запланировать на выбранную дату</button>
@@ -277,10 +290,16 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 </div>
 </section>
 
-<section id="gym" class="page">
+<section id="gym" class="page"><div id="ultra-gym"></div>
 <h2>Тренировки</h2>
 <div class="card">
 <h3>Записать упражнение</h3>
+<div class="workout-repeat">
+<label for="workoutQuickChoice">Повторить упражнение</label>
+<select id="workoutQuickChoice"><option value="">Выбрать упражнение</option></select>
+<button type="button" class="secondary full" id="workoutQuickFill" disabled>Подставить прошлую нагрузку</button>
+<p class="muted" id="workoutQuickNote" role="status"></p>
+</div>
 <form id="gymForm">
 <label>Упражнение</label>
 <input name="name" required placeholder="Жим лёжа">
@@ -323,7 +342,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 </div>
 </section>
 
-<section id="progress" class="page">
+<section id="progress" class="page"><div id="ultra-progress"></div>
 <h2>Прогресс</h2><div class="card"><h3>Последние 7 дней</h3><div id="diaryWeek"></div></div>
 <div class="card">
 <h3>Вес тела</h3>
@@ -335,6 +354,11 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <div class="card">
 <h3>Графики за 30 дней до выбранной даты</h3><div id="charts"></div>
 </div><div class="card">
+<h3>Прогресс по упражнениям</h3>
+<label for="workoutProgressChoice">Упражнение из дневника</label>
+<select id="workoutProgressChoice"><option value="">Выбрать упражнение</option></select>
+<div id="workoutProgressSummary"></div>
+</div><div class="card">
 <h3>История веса</h3>
 <div id="weightList"></div>
 </div>
@@ -344,7 +368,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 </div>
 </section>
 
-<section id="profile" class="page">
+<section id="profile" class="page"><div id="ultra-profile"></div>
 <h2>Профиль</h2>
 <div class="card">
 <h3>Расчёт КБЖУ для взрослых</h3>
@@ -463,7 +487,7 @@ const round=n=>Math.round(n*10)/10;
 const percent=(a,b)=>Math.max(0,Math.min(100,a/b*100));
 
 function render(){
-const d=readDay(),t=totals(d),p=db.profile;
+const d=readDay(),t=totals(d),p=Object.assign({},db.profile,window.FitUltra?.effectiveGoals(d));
 renderPlan(d,'food');
 renderPlan(d,'gym');
 $('cal').textContent=Math.round(t.k);
@@ -501,6 +525,8 @@ $('gymList').innerHTML=d.gym.map((x,i)=>`
 const dates=Object.keys(db.days).sort().reverse();
 if($('progress').classList.contains('active')) { renderCharts(); renderDiaryWeek(); }
 renderDiaryTools(d, dates);
+renderWorkoutHistory();
+window.FitUltra?.refresh();
 $('weightList').innerHTML=dates.filter(date=>db.days[date].weight!==null).map(date=>`
 <div class="item"><span>${esc(date)}</span><b>${db.days[date].weight} кг</b></div>
 `).join('')||'<p class="muted">Нет записей</p>';
@@ -527,6 +553,7 @@ save();
 }
 
 function addWater(n){
+if(window.FitUltra){window.FitUltra.adjustWater(n);return;}
 current().water=Math.max(0,current().water+n);
 save();
 }
@@ -562,7 +589,7 @@ $('portionTotal').textContent=total ?
 }
 
 foodForm.addEventListener('input',event=>{
-if(event.target.name==='name') $('foodEstimate').hidden=true;
+if(event.target.name==='name'){ $('foodEstimate').hidden=true; window.FitUltra?.setFoodExtras(); }
 if(event.target.name==='name'||event.target.name==='grams') $('photoPortionHint').hidden=true;
 if(event.target.name==='grams'||macroKeys.includes(event.target.name)) updatePortion();
 });
@@ -576,8 +603,9 @@ const total=portionValues(grams,per100);
 if(!total) return;
 const planned=e.submitter?.name==='plan';
 const editing = Boolean(diaryEdits.food);
-if (!saveDiaryEntry('food', planned, {name:x.name,meal:x.meal,grams,...total})) return;
+if (!saveDiaryEntry('food', planned, {name:x.name,meal:x.meal,grams,...total,...(window.FitUltra?.foodMetadata(grams)||{})})) return;
 e.target.reset();
+window.FitUltra?.setFoodExtras();
 $('foodEstimate').hidden=true;
 $('photoPortionHint').hidden=true;
 updatePortion();
@@ -611,6 +639,7 @@ function setDiaryEdit(type, entry){
   form.querySelector('button[name="plan"]').hidden = Boolean(entry);
   $(type+'Cancel').hidden = !entry;
   if (type === 'food') $('recentFood').disabled = Boolean(entry);
+  if (type === 'gym') renderWorkoutPick();
 }
 
 function clearDiaryEdit(type){
@@ -624,6 +653,7 @@ function clearDiaryEdit(type){
 }
 
 function fillDiaryFood(entry){
+  window.FitUltra?.setFoodExtras(entry);
   const fields = foodForm.elements;
   fields.name.value = entry.name;
   fields.grams.value = entry.grams;
@@ -667,7 +697,7 @@ function saveDiaryEntry(type,planned,entry){
 }
 
 function diaryGymVolume(entries){
-  return entries.reduce((sum,entry) => sum+entry.sets*entry.reps*entry.weight,0);
+  return entries.reduce((sum,entry) => sum+(Array.isArray(entry.setDetails)?entry.setDetails.reduce((v,s)=>v+s.reps*s.weight,0):entry.sets*entry.reps*entry.weight),0);
 }
 
 function renderDiaryTools(day,dates){
@@ -953,10 +983,16 @@ field.disabled=true;
 const status=$('restoreStatus');
 status.textContent='';
 try{
+if(file.size>5_000_000) throw Error('Файл резервной копии слишком большой.');
 const restored=JSON.parse(await file.text());
-if(!validBackup(restored)) throw new Error('Файл не похож на резервную копию FitAI.');
-if(!confirm('Заменить все текущие данные данными из этой копии? При необходимости сначала экспортируй текущие записи.')) return;
-try{localStorage.setItem('fitai_v1',JSON.stringify(restored));}
+if(!validBackup(restored)||window.FitUltra?.validateBackup(restored)===false) throw new Error('Файл не похож на резервную копию FitAI.');
+const allDays=Object.values(restored.days), foods=allDays.reduce((n,d)=>n+d.food.length,0), gym=allDays.reduce((n,d)=>n+d.gym.length,0);
+if(!confirm('В копии '+allDays.length+' дат, '+foods+' записей еды и '+gym+' упражнений. Заменить текущий дневник? Перед заменой приложение сохранит локальную копию.')) return;
+try{
+ const before=localStorage.getItem('fitai_v1');
+ if(before!==null) localStorage.setItem('fitai_v1_pre_restore',before);
+ localStorage.setItem('fitai_v1',JSON.stringify(restored));
+}
 catch{throw new Error('Не удалось записать копию. Текущие данные сохранены.');}
 db=restored;
 loadProfile();
@@ -985,6 +1021,7 @@ return;
 }
 stopScan();
 lookupRequest?.abort();
+if(window.FitUltra?.useBarcodeCache(code)) return;
 const request=new AbortController();
 lookupRequest=request;
 const timeout=setTimeout(()=>request.abort(),10000);
@@ -1008,6 +1045,7 @@ status.textContent='Продукт отсутствует в базе. Его м
 return;
 }
 const product=result.product;
+window.FitUltra?.barcodeProduct(product,code);
 const form=$('foodForm').elements;
 form.name.value=product.product_name_ru||product.product_name||'';
 let incomplete=!form.name.value;
@@ -2338,7 +2376,126 @@ $('day').onchange=render;
 loadProfile();
 updatePortion();
 renderWeighHistories();
+function workoutKey(name){
+  return typeof name === 'string'
+    ? name.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ru-RU').replace(/ё/g,'е') : '';
+}
+function workoutHistory(days,through){
+  const groups = new Map();
+  for(const date of Object.keys(days||{}).sort()){
+    if(date>through||!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const entries=days[date]?.gym;
+    if(!Array.isArray(entries)) continue;
+    for(const entry of entries){
+      const key=workoutKey(entry?.name);
+      if(!key||!Number.isInteger(entry.sets)||entry.sets<1||
+          !Number.isInteger(entry.reps)||entry.reps<1||
+          !Number.isFinite(entry.weight)||entry.weight<0) continue;
+      const group=groups.get(key)||{key,history:[]};
+      const logged={date,name:entry.name,muscle:entry.muscle,sets:entry.sets,reps:entry.reps,weight:entry.weight};
+      group.latest=logged;
+      if(logged.weight>0 && (!group.best || group.best.weight<logged.weight)) group.best=logged;
+      group.history.push(logged);
+      groups.set(key,group);
+    }
+  }
+  return groups;
+}
+const workoutSelectState={historyKey:'',quickKey:'',groups:new Map()};
+function workoutLabel(entry){
+  return entry.sets+' × '+entry.reps+' · '+(entry.weight>0?portionNumber.format(entry.weight)+' кг':'без дополнительного веса');
+}
+function workoutDisplayDate(date){
+  const d=new Date(date+'T00:00:00Z');
+  return Number.isNaN(d.getTime())?date:new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}).format(d);
+}
+function exerciseOptionList(select,groups,chosen){
+  select.replaceChildren(new Option('Выбрать упражнение',''));
+  for(const group of groups) select.add(new Option(group.latest.name,group.key));
+  if(groups.some(g=>g.key===chosen)) select.value=chosen;
+}
+function workoutLine(label,detail){
+  const row=document.createElement('div');
+  row.className='stat';
+  const strong=document.createElement('strong');
+  const span=document.createElement('span');
+  strong.textContent=label;
+  span.textContent=detail;
+  row.append(strong,span);
+  return row;
+}
+function renderWorkoutPick(){
+  const group=workoutSelectState.groups.get($('workoutQuickChoice').value);
+  const editing=Boolean(diaryEdits.gym);
+  $('workoutQuickChoice').disabled=editing||!workoutSelectState.groups.size;
+  $('workoutQuickFill').disabled=editing||!group;
+  $('workoutQuickNote').textContent=editing?'Заверши или отмени правку записи, чтобы повторить упражнение.':
+    group?'Последняя запись: '+workoutDisplayDate(group.latest.date)+' · '+workoutLabel(group.latest)+'.':
+    workoutSelectState.groups.size?'Выбери упражнение, чтобы подставить прошлые подходы, повторы и вес.':'Здесь появятся упражнения из дневника.';
+}
+function renderWorkoutProgress(){
+  const summary=$('workoutProgressSummary');
+  summary.replaceChildren();
+  const group=workoutSelectState.groups.get($('workoutProgressChoice').value);
+  if(!group){
+    const p=document.createElement('p');p.className='muted';
+    p.textContent=workoutSelectState.groups.size?'Выбери упражнение, чтобы посмотреть его прогресс.':'Для прогресса нужны записи в дневнике тренировок.';
+    summary.append(p);return;
+  }
+  summary.append(workoutLine('Последняя запись',workoutDisplayDate(group.latest.date)+' · '+workoutLabel(group.latest)));
+  summary.append(workoutLine('Лучший записанный вес',group.best?portionNumber.format(group.best.weight)+' кг · '+workoutDisplayDate(group.best.date):'Нет записей с дополнительным весом'));
+  const dayMax=new Map();
+  for(const x of group.history) if(x.weight>0) dayMax.set(x.date,Math.max(x.weight,dayMax.get(x.date)||0));
+  const recent=[...dayMax].slice(-8);
+  if(!recent.length) return;
+  const list=document.createElement('ol');
+  list.className='workout-trend';
+  list.setAttribute('aria-label','Рабочий вес: последние даты');
+  const max=Math.max(...recent.map(([,weight])=>weight));
+  for(const [date,weight] of recent){
+    const li=document.createElement('li');
+    const label=document.createElement('span');
+    label.textContent=workoutDisplayDate(date);
+    const meter=document.createElement('meter');
+    meter.min=0;meter.max=max;meter.value=weight;
+    meter.setAttribute('aria-hidden','true');
+    const n=document.createElement('strong');n.textContent=portionNumber.format(weight)+' кг';
+    li.append(label,meter,n);list.append(li);
+  }
+  summary.append(list);
+}
+function renderWorkoutHistory(){
+  if(!$('gym').classList.contains('active')&&!$('progress').classList.contains('active'))return;
+  workoutSelectState.groups=workoutHistory(db.days,diaryDate());
+  const choices=[...workoutSelectState.groups.values()].sort((a,b)=>b.latest.date.localeCompare(a.latest.date)||a.latest.name.localeCompare(b.latest.name,'ru'));
+  const pick=$('workoutQuickChoice'), progress=$('workoutProgressChoice');
+  exerciseOptionList(pick,choices,workoutSelectState.quickKey);
+  exerciseOptionList(progress,choices,workoutSelectState.historyKey || choices[0]?.key);
+  renderWorkoutPick();
+  renderWorkoutProgress();
+}
+$('workoutQuickChoice').addEventListener('change',e=>{
+  workoutSelectState.quickKey=e.target.value;
+  renderWorkoutPick();
+});
+$('workoutProgressChoice').addEventListener('change',e=>{
+  workoutSelectState.historyKey=e.target.value;
+  renderWorkoutProgress();
+});
+$('workoutQuickFill').addEventListener('click',()=>{
+  const past=workoutSelectState.groups.get($('workoutQuickChoice').value)?.latest;
+  if(!past||diaryEdits.gym) return;
+  const form=$('gymForm');
+  for(const key of ['name','sets','reps','weight']) form.elements[key].value=past[key];
+  const muscle=form.elements.muscle;
+  if([...muscle.options].some(o=>o.value===past.muscle)) muscle.value=past.muscle;
+  workoutSelectState.historyKey=workoutKey(past.name);
+  $('workoutQuickNote').textContent='Подставил прошлую запись. Проверь нагрузку и нажми «Сохранить».';
+  form.elements.weight.focus({preventScroll:true});
+});
+
 render();
 </script>
+<script src="./ultra.js?v=3.0.0"></script>
 </body>
 </html>
