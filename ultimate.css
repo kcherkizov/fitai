@@ -1,0 +1,31 @@
+/* ULTIMATE palette and layout. Accent values have dedicated contrast in light mode. */
+:root{--u-bg:#0c111b;--u-card:#141c2b;--u-inner:#1b2737;--u-line:#36475d;--u-edge:#647990;--u-fg:#f1f7ff;--u-muted:#b2c2d4;--u-accent:#a9f3d9;--u-on:#0d2b24;--e5-glow:#243f52;--e5-pop:var(--u-accent)}
+:root[data-ultra-theme=oled]{--u-bg:#000;--u-card:#0c1018;--u-inner:#151b25;--u-line:#303c4f;--e5-glow:#142538}
+:root[data-ultra-theme=light]{--u-bg:#eef4fb;--u-card:#fff;--u-inner:#f1f5fb;--u-line:#bfcfe1;--u-edge:#71859f;--u-fg:#13253b;--u-muted:#435b74;--u-accent:#126448;--u-on:#fff;--e5-glow:#e3edfa}
+:root[data-ultimate-accent=violet]{--u-accent:#d9c9ff;--u-on:#292041;--e5-glow:#3a335e}
+:root[data-ultimate-accent=amber]{--u-accent:#ffd89f;--u-on:#382407;--e5-glow:#513a2b}
+:root[data-ultimate-accent=ice]{--u-accent:#b2e8ff;--u-on:#092e40;--e5-glow:#1b4058}
+:root[data-ultra-theme=light][data-ultimate-accent=violet]{--u-accent:#584092;--u-on:#fff;--e5-glow:#eee5fb}
+:root[data-ultra-theme=light][data-ultimate-accent=amber]{--u-accent:#75470c;--u-on:#fff;--e5-glow:#f8eedb}
+:root[data-ultra-theme=light][data-ultimate-accent=ice]{--u-accent:#186188;--u-on:#fff;--e5-glow:#e0f3ff}
+body{max-width:1020px}
+header .wordmark{font-weight:850} header .brand-mark{transform:none;border-radius:12px}
+.u-hero{padding-block:14px 9px;border-radius:24px;
+ background:radial-gradient(ellipse at 86% 0%,var(--e5-glow),transparent 69%),var(--u-card)}
+.u-hero .u-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.u-hero .u-row>button{padding-inline:7px;overflow-wrap:anywhere;line-height:1.15}
+.u-hero .u-title{line-height:1.04}
+.e5-stack .i4-feed .i4-note{border-color:var(--u-line);background:var(--u-inner)}
+.e5-reorder button,.u-body-button{touch-action:manipulation}
+button,label,summary,input,select{min-width:0}
+form,section,details,figure{min-width:0}
+summary{overflow-wrap:anywhere}
+.card :is(h2,h3,h4){line-height:1.2}
+.e5-chart-line{paint-order:stroke;stroke-width:2.6}
+.u-photos figcaption{font-size:.77rem;color:var(--u-muted)}
+#ultra-home h2,#body360,h3{scroll-margin-top:94px}
+@media(min-width:640px){.u-hero .u-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){
+ .u-kpi strong{animation:u6-enter-number .23s ease-out both}
+ @keyframes u6-enter-number{from{opacity:.55;transform:translateY(2px)}to{opacity:1;transform:none}}
+}

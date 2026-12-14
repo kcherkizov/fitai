@@ -128,8 +128,23 @@
    for(const f of [metric,period])f.input.addEventListener('change',refresh);
    return refresh;
   }
-  const drawTrend=chart(trends,'Тренды по записям',['weight','k','p','workouts'],30);
-  const body=details(progress,'BODY 360 · тело и нагрузка');
+  let drawTrend;
+  const startTrend=()=>{
+   if(drawTrend)return;
+   trends.replaceChildren();
+   drawTrend=chart(trends,'Тренды по записям',['weight','k','p','workouts'],30);
+   drawTrend();
+  };
+  trends.append(M('h3','Тренды по записям'),B('Открыть график',startTrend));
+  if('IntersectionObserver'in window){
+   const observer=new IntersectionObserver(entries=>{
+    if(entries.some(e=>e.isIntersecting)){observer.disconnect();startTrend();}
+   },{rootMargin:'160px'});
+   observer.observe(trends);
+  }else startTrend();
+  let body,drawBody;
+  function setupBody(){if(body)return;
+  body=details(progress,'BODY 360 · тело и нагрузка');
   body.d.id='body360';body.d.classList.add('e5-body360');
   progress.prepend(body.d);
   const take=(needle)=>[...progress.querySelectorAll('details')].find(x=>x.firstElementChild?.textContent?.startsWith(needle));
@@ -138,13 +153,14 @@
   body.b.append(M('p','Смотри нагрузку на схеме спереди и сзади, тренды замеров и свои фотографии. Это история записей, а не диагностика или реконструкция тела.','muted'));
   body.b.append(row(B('Мышцы',()=>drive(map)),B('Замеры',()=>drive(measures)),...(photos?[B('Сравнить фото',()=>drive(photos))]:[])));
   const bodyTrend=M('div',undefined,'e5-body-trend');body.b.append(bodyTrend);
-  const drawBody=chart(bodyTrend,'Динамика замеров',['weight','waist','chest','biceps','thigh','hips','forearm','calf','neck','fat'],90);
+  drawBody=chart(bodyTrend,'Динамика замеров',['weight','waist','chest','biceps','thigh','hips','forearm','calf','neck','fat'],90);
   for(const el of [map,measures,photos])if(el)body.b.append(el);
   body.d.addEventListener('toggle',()=>{if(body.d.open)drawBody();});
+  }
   const direct=B('BODY 360',()=>{show('progress');body.d.open=true;body.d.scrollIntoView({block:'start'});});
   direct.classList.add('e5-body-link');h.querySelector('.u-hero .u-row')?.append(direct);
   drawOrder();
-  return {refresh(page){if(page==='home'){drawOrder();drawTrend();}if(page==='progress')drawBody();}};
+  return {refresh(page){if(page==='home'){drawOrder();drawTrend?.();}if(page==='progress'){setupBody();drawBody();}}};
  }
  return {arrangement,series,init};
 });

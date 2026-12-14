@@ -1,0 +1,6 @@
+.u6-plan-day{padding:10px 12px;border:1px solid var(--u-line);border-radius:13px;margin:6px 0;overflow-wrap:anywhere;min-width:0}
+.u6-plan-day p{margin:4px 0}
+.u6-plan-day small{display:block;margin-bottom:8px}
+.u6-calendar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:7px}
+.u6-calendar button{font-variant-numeric:tabular-nums}
+.u6-calendar button[aria-current=date]{outline:2px solid var(--u-accent)}

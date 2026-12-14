@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs><radialGradient id="field" cx=".62" cy=".35" r=".72"><stop stop-color="#21463e"/><stop offset="1" stop-color="#0b1417"/></radialGradient><linearGradient id="mint" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#4db8a0"/><stop offset="1" stop-color="#dafee4"/></linearGradient></defs>
-<path fill="url(#field)" d="M0 0h512v512H0z"/>
-<circle cx="256" cy="256" r="151" fill="#121e21" stroke="#26473f" stroke-width="5"/>
-<path d="M155 293h52l35-88 38 116 34-72h44" fill="none" stroke="url(#mint)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="357" cy="249" r="13" fill="#eafbcd"/>
+<defs><radialGradient id="bg" cx=".62" cy=".35" r=".73"><stop stop-color="#324865"/><stop offset="1" stop-color="#0b1019"/></radialGradient><linearGradient id="mark" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#65b7ff"/><stop offset="1" stop-color="#bcffd9"/></linearGradient></defs>
+<path fill="url(#bg)" d="M0 0h512v512H0z"/>
+<rect x="115" y="115" width="282" height="282" rx="76" fill="#121e2c" fill-opacity=".92" stroke="#607b91" stroke-width="4"/>
+<path d="M168 254h49l25-58 34 119 27-54h41" fill="none" stroke="url(#mark)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="344" cy="261" r="13" fill="#c6ffdd"/>
 </svg>

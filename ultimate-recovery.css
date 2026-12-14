@@ -1,0 +1,7 @@
+.u6-recovery .u6-readiness{font-size:clamp(1.35rem,6vw,2.4rem);font-weight:850;font-variant-numeric:tabular-nums;color:var(--u-accent)}
+.u6-muscle-information{border-block-start:1px solid var(--u-line);padding-block-start:.5rem}
+.i4-body .i4-muscle[data-load=empty]{fill:#8c9797;fill-opacity:.46}
+.i4-body .i4-muscle[data-load=logged]{fill:#82ccff;fill-opacity:.86}
+.i4-body .i4-muscle[data-load=below]{fill:#efae68;fill-opacity:.9}
+.i4-body .i4-muscle[data-load=met]{fill:#8ee4ac;fill-opacity:.9}
+.i4-body .i4-muscle[role=button]:focus-visible{stroke:var(--u-fg);stroke-width:2}

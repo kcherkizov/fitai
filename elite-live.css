@@ -52,3 +52,20 @@ html.e5l-open{overflow:hidden;overscroll-behavior:none}
 @media(min-width:420px){.e5l-stepper{grid-template-columns:44px minmax(0,1fr) 44px}}
 @media(max-height:460px){.e5l-dock button,.e5l-dock .e5l-input input{min-height:35px}.e5l-top{padding-top:6px;padding-bottom:6px}}
 @media(prefers-reduced-motion:no-preference){.e5l-complete:not([hidden]){animation:e5l-reveal .24s ease-out both}@keyframes e5l-reveal{from{opacity:.55;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}}
+
+/* LIVE 2.0 ordering and series. */
+.e6l-order{list-style:none;padding:0;margin:6px 0}
+.e6l-order li{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,44px);gap:5px;margin:4px 0}
+.e6l-order button{min-width:0;padding:6px}
+.e6l-select-move{text-align:left;overflow-wrap:anywhere}
+.e6l-select-move[aria-current="true"]{border:1px solid var(--u-edge);box-shadow:inset 3px 0 var(--u-accent)}
+.e6l-series{margin:8px 0;padding:9px 10px;border:1px solid var(--u-edge);border-radius:14px;background:var(--u-inner)}
+.e6l-series p{font-size:.87rem;font-weight:650;margin:0 0 4px;overflow-wrap:anywhere}
+.e6l-series button{width:100%}
+.e6l-fast{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px 0 6px}
+.e6l-fast button{min-height:44px;padding:4px;font-variant-numeric:tabular-nums}
+.e6l-result{text-align:left}
+.e6l-result p{font-size:.86rem;overflow-wrap:anywhere}
+.e5l-extra input[type=checkbox]{width:auto;margin:0;min-height:auto;accent-color:var(--u-accent)}
+.e5l-extra label:has(input[type=checkbox]){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px}
+@media(max-width:365px){.e5l-dock>.u-row>button{flex-basis:82px;padding-inline:5px}}

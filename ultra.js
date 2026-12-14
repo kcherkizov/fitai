@@ -1,7 +1,7 @@
-/* FitAI PRO 5.0 ELITE — additive local features; legacy fitai_v1 remains canonical. */
+/* FitAI PRO 6.0 ULTIMATE — additive local features; legacy fitai_v1 remains canonical. */
 (()=>{'use strict';
 const q=id=>document.getElementById(id);
-const ver='5.0.1', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const ver='6.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fmt=x=>num.format(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const vals=(a)=>Array.isArray(a)?a:[];
@@ -23,7 +23,7 @@ function line(a,b){return row(M('span',a),M('strong',b))}
 function listInto(host,items,empty){host.replaceChildren(...(items.length?items:[M('p',empty,'muted')]));}
 function field(name,type='text',opts={}){const l=M('label',name,'u-field');const input=M(type==='select'?'select':type==='textarea'?'textarea':'input');if(type!=='select'&&type!=='textarea')input.type=type;input.setAttribute('aria-label',name);if(opts.options)for(const opt of opts.options){const [v,t]=Array.isArray(opt)?opt:[opt,opt];input.add(new Option(t,v))}for(const [k,v] of Object.entries(opts))if(k!=='options') input[k]=v;l.append(input);return {l,input}}
 function panelRef(root,id){const out=M('p','','muted');out.id=id;out.setAttribute('role','status');root.append(out);return out}
-const U={};let intelligence;const elite=[];
+const U={};let intelligence;const elite=[];const homeDateFormat=new Intl.DateTimeFormat('ru-RU',{dateStyle:'full',timeZone:'UTC'});
 function tell(s){if(U.toast){U.toast.textContent=s;U.toast.hidden=false;clearTimeout(U.toastTimer);U.toastTimer=setTimeout(()=>U.toast.hidden=true,3200)}}
 function vibe(){if(settings().haptics&&typeof navigator.vibrate==='function')navigator.vibrate(12)}
 function safeWrite(next){try{localStorage.setItem('fitai_v1',JSON.stringify(next));return true}catch{tell('Не удалось сохранить: на устройстве мало места. Экспортируй копию.');return false}}
@@ -33,7 +33,9 @@ function change(fn,{quiet=false}={}){
   if(fn(next.ultra,next)===false)return false;
   if(!safeWrite(next))return false;
   // Preserve object identity used by the legacy editor on unrelated saves.
-  if(next.days!==undefined) for(const [d,day] of Object.entries(next.days))if(db.days[d]&&JSON.stringify(db.days[d])===JSON.stringify(day))next.days[d]=db.days[d];
+  for(const d of new Set([diaryEdits.food?.date,diaryEdits.gym?.date].filter(Boolean))){
+   if(next.days?.[d]&&db.days?.[d]&&JSON.stringify(next.days[d])===JSON.stringify(db.days[d]))next.days[d]=db.days[d];
+  }
   db=next;
   if(!quiet)render();
   return true;
@@ -189,7 +191,7 @@ function finishSession(){
     if(heavy.weight>0&&heavy.kind!=='Разминка'&&heavy.weight>(prev.get(workoutKey(e.name))?.best?.weight??0))prs++;
     d.gym.push(record);
    }
-   x.sessions.push({id:s.id,date:s.date,elapsed:Math.min(activeElapsed(s),10*DAY),name:s.name});
+   x.sessions.push({id:s.id,date:s.date,elapsed:Math.min(activeElapsed(s),10*DAY),name:s.name,endedAt:Date.now()});
    x.active=null;
  });
  if(ok){vibe();tell(prs?'Тренировка сохранена. Новых рекордов веса: '+prs:'Тренировка сохранена в дневнике.')}
@@ -456,7 +458,7 @@ function initHome(){
  const host=q('ultra-home');U.toast=M('div','','u-toast');U.toast.hidden=true;U.toast.setAttribute('role','status');document.body.append(U.toast);
  U.greeting=M('div',undefined,'u-hero');
  U.heroName=M('h2','FitAI PRO');U.heroDate=M('p','','muted');U.heroName.className='u-title';
- U.greeting.append(M('div','FITAI / 5.0 ELITE','u-kicker'),U.heroName,U.heroDate);
+ U.greeting.append(M('div','FITAI / 6.0 ULTIMATE','u-kicker'),U.heroName,U.heroDate);
  U.dashboard=M('div',undefined,'u-kpis');
  const go=(page,target)=>{show(page);q(target)?.scrollIntoView?.({block:'start'});};
  U.greeting.append(row(B('Фото еды',()=>{show('food');q('foodPhoto')?.click()}),B('Штрихкод',()=>go('food','barcode')),B('Тренировка',()=>{if(state().active)show('gym');else begin()})));
@@ -483,22 +485,38 @@ function renderHome(){
  if(!U.dashboard)return;
  const d=readDay(),date=dateSel(),p=db.profile,effective=effectiveGoals(d),v=totals(d);
  U.heroName.textContent=p.name.trim()?'Привет, '+p.name.trim():'Твой день';
- U.heroDate.textContent=new Intl.DateTimeFormat('ru-RU',{dateStyle:'full',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
- const last=Object.keys(db.days).filter(x=>x<=date&&number(db.days[x].weight,1,1000)).sort();
- const now=last.at(-1),first=last.find(x=>x>=addDays(date,-6));
- const week=Object.keys(db.days).filter(x=>x>=addDays(date,-6)&&x<=date&&db.days[x].gym.length);
- const target=effective.k||p.k;const plan=Object.keys(db.days).filter(x=>x>=date&&vals(db.days[x].gymPlan).length).sort()[0];
+ U.heroDate.textContent=homeDateFormat.format(new Date(date+'T00:00:00Z'));
+ const from=addDays(date,-6);let now=null,first=null,week=0,plan=null;
+ for(const k in db.days){const a=db.days[k];
+  if(k<=date){if(number(a.weight,1,1000)){if(!now||k>now)now=k;if(k>=from&&(!first||k<first))first=k;}if(k>=from&&a.gym.length)week++;}
+  if(k>=date&&(!plan||k<plan)&&vals(a.gymPlan).length)plan=k;
+ }
+ const target=effective.k||p.k;
  let streak=0;let start=activeDay(db.days[date])?date:addDays(date,-1);while(streak<3660&&activeDay(db.days[start])){streak++;start=addDays(start,-1)}
- const records=[...workoutHistory(db.days,date).values()].filter(g=>g.best&&g.best.date>=addDays(date,-6)).sort((a,b)=>b.best.date.localeCompare(a.best.date)).slice(0,2);
+ const highlights=new Map(),normalized=new Map();
+ for(const k of Object.keys(db.days)){
+  if(k>date)continue;
+  for(const entry of db.days[k].gym){
+   if(!Number.isInteger(entry.sets)||entry.sets<1||!Number.isInteger(entry.reps)||entry.reps<1||!number(entry.weight,0,5000))continue;
+   let id=normalized.get(entry.name);
+   if(id===undefined){id=workoutKey(entry.name);normalized.set(entry.name,id);}
+   if(!id)continue;
+   const prev=highlights.get(id);
+   if(!prev){highlights.set(id,{latest:k,label:entry.name,bestDate:k,weight:entry.weight});continue;}
+   if(k>=prev.latest){prev.latest=k;prev.label=entry.name;}
+   if(entry.weight>prev.weight||entry.weight===prev.weight&&k<prev.bestDate){prev.weight=entry.weight;prev.bestDate=k;}
+  }
+ }
+ const records=[...highlights.values()].filter(g=>g.weight>0&&g.bestDate>=from).sort((a,b)=>b.bestDate.localeCompare(a.bestDate)).slice(0,2);
  U.dashboard.replaceChildren(...[
   ['До цели по энергии',v.k<=target?fmt(target-v.k)+' ккал':'Лимит превышен на '+fmt(v.k-target)+' ккал'],
   ['Белки · жиры · углеводы',fmt(v.p)+' / '+fmt(v.f)+' / '+fmt(v.c)+' г'],
   ['Вода',fmt(d.water)+' / '+fmt(p.water)+' мл'],
   ['Последний вес',now?shownWeight(db.days[now].weight)+(first&&first!==now?' · '+(db.days[now].weight-db.days[first].weight>=0?'+':'')+shownWeight(db.days[now].weight-db.days[first].weight)+' за неделю':''):'Пока нет замеров'],
-  ['Тренировки за 7 дней',String(week.length)+' дн.'],
+  ['Тренировки за 7 дней',String(week)+' дн.'],
   ['Ближайший план',plan?plan+' · '+db.days[plan].gymPlan[0].name:'Нет запланированных'],
   ['Серия дневника',String(streak)+' дн.'],
-  ['Рекорды недели',records.length?records.map(g=>g.latest.name+' '+shownWeight(g.best.weight)).join(' · '):'Пока нет']
+  ['Рекорды недели',records.length?records.map(g=>g.label+' '+shownWeight(g.weight)).join(' · '):'Пока нет']
  ].map(([label,value])=>{const box=M('div',undefined,'u-kpi');box.append(M('span',label),M('strong',value));return box}));
  U.hydration.textContent='Дневная цель: '+fmt(p.water)+' мл · текущий день '+fmt(d.water)+' мл.';
  const water=vals(state().waterLog[date]);
@@ -745,20 +763,21 @@ function exportKind(kind){
  if(kind==='measures'){const meas=state().measures||{};const keys=[...new Set([...dates.filter(d=>number(db.days[d].weight,1,1000)),...Object.keys(meas)])].sort();csv([['Дата','Вес, кг',...measureFields.map(([,label])=>label)],...keys.map(d=>[d,db.days[d]?.weight,...measureFields.map(([k])=>meas[d]?.[k])])],'FitAI-measures.csv')}
 }
 const themeQuery=typeof matchMedia==='function'?matchMedia('(prefers-color-scheme: light)'):{matches:false};
-function applyTheme(){const choice=settings().theme;const effective=choice==='auto'?(themeQuery.matches?'light':'dark'):choice;document.documentElement.dataset.ultraTheme=effective;document.querySelector('[name=theme-color]').content={light:'#edf5f2',oled:'#000000',dark:'#0d1416'}[effective]||'#101217'}
+function applyTheme(){const choice=settings().theme;const effective=choice==='auto'?(themeQuery.matches?'light':'dark'):choice;document.documentElement.dataset.ultraTheme=effective;document.documentElement.dataset.ultimateAccent=settings().accent||'mint';document.querySelector('[name=theme-color]').content={light:'#eef4fb',oled:'#000000',dark:'#0c111b'}[effective]||'#101217'}
 themeQuery.addEventListener?.('change',applyTheme);
 function settingsCard(root){
  const c=title(root,'Настройки ELITE','Версия '+ver+' · данные на устройстве');
  const theme=field('Тема','select',{options:[['auto','Системная'],['dark','Тёмная'],['light','Светлая'],['oled','OLED']]});
+ const accent=field('Акцент','select',{options:[['mint','Мятный'],['violet','Лавандовый'],['amber','Янтарный'],['ice','Ледяной']],value:settings().accent||'mint'});
  const rest=field('Отдых между подходами, сек.','number',{min:15,max:600,required:true});
  const unit=field('Рабочие веса в тренировке','select',{options:[['kg','Килограммы'],['lb','Фунты']]});
  const haptics=field('Вибрация, если поддерживается','checkbox');
  const setForm=M('form'),submit=M('button','Сохранить настройки','u-primary');submit.type='submit';
  for(const [f,v] of [[theme,settings().theme],[rest,settings().rest],[unit,settings().unit]])f.input.value=v;
  haptics.input.checked=settings().haptics;
- setForm.append(row(theme.l,rest.l,unit.l),haptics.l,submit);
+ setForm.append(row(theme.l,accent.l),row(rest.l,unit.l),haptics.l,submit);
  setForm.onsubmit=e=>{e.preventDefault();if(!number(rest.input.valueAsNumber,15,600))return;
-  if(change(x=>{x.settings={...settings(),theme:theme.input.value,rest:rest.input.valueAsNumber,unit:unit.input.value,haptics:haptics.input.checked}})){applyTheme();tell('Настройки сохранены.')}
+  if(change(x=>{x.settings={...settings(),theme:theme.input.value,accent:accent.input.value,rest:rest.input.valueAsNumber,unit:unit.input.value,haptics:haptics.input.checked}})){applyTheme();tell('Настройки сохранены.')}
  };
  c.append(setForm);
  const g=details(c,'Разные цели для тренировки и отдыха');
@@ -779,10 +798,10 @@ function settingsCard(root){
  const privacy=details(c,'Данные и версия');
  privacy.b.append(M('p','Для копии дневника, программ и настроек используй JSON. Архив фото скачивается отдельно в разделе «Резервная копия ELITE».','muted'),
   row(B('Питание CSV',()=>exportKind('food')),B('Тренировки CSV',()=>exportKind('gym')),B('Замеры CSV',()=>exportKind('measures'))),
-  M('p','5.0 ELITE · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
+  M('p','6.0 ULTIMATE · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
   B('Полностью сбросить данные',async()=>{
    if(prompt('Это удалит дневники, локальные фото и настройки. Сначала скачай копии. Для подтверждения введи УДАЛИТЬ:')!=='УДАЛИТЬ')return;
-   try{if('indexedDB'in window)await pictureTask('readwrite',s=>s.clear());for(const k of ['fitai_v1','fitai_v1_pre_restore'])localStorage.removeItem(k);location.reload()}
+   try{if('indexedDB'in window)await pictureTask('readwrite',s=>s.clear());for(const k of ['fitai_v1','fitai_v1_pre_restore','fitai_v1_pre_migration','fitai_backup_meta'])localStorage.removeItem(k);location.reload()}
    catch{tell('Сброс не завершён: проверь настройки хранилища.')}
   },'secondary u-danger'));
 }
@@ -807,7 +826,7 @@ function initPWA(){
  document.body.append(control);
  let reloadArmed=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloadArmed) location.reload()});
- navigator.serviceWorker.register('./sw.js?v=5.0.1').then(reg=>{
+ navigator.serviceWorker.register('./sw.js?v=6.0.0').then(reg=>{
   const ready=w=>{if(!w||!navigator.serviceWorker.controller)return;control.hidden=false;control.replaceChildren(M('span','Доступна новая версия FitAI.'),B('Обновить',()=>{reloadArmed=true;w.postMessage({type:'FITAI_ACTIVATE'})},'u-primary'))};
   ready(reg.waiting);
   reg.onupdatefound=()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')ready(w)})};
@@ -816,6 +835,7 @@ function initPWA(){
 function refresh(){
  applyTheme();
  const page=document.querySelector('.page.active')?.id;
+ ensureLegacy(page);
  intelligence?.refresh(page);
  if(q('home').classList.contains('active'))renderHome();
  if(q('food').classList.contains('active'))U.refreshFood?.();
@@ -839,21 +859,35 @@ function editSavedSet(i,j){
  }))tell('Подход обновлён. Остальные подходы сохранены.');
 }
 window.FitUltra={refresh,validateBackup,foodMetadata,setFoodExtras,useBarcodeCache,barcodeProduct,effectiveGoals,sourceText,adjustWater,editSavedSet};
-initHome();catalogCard(q('ultra-food'));sessionCard(q('ultra-gym'));libraryCard(q('ultra-gym'));templatesCard(q('ultra-gym'));
-calendarCard(q('ultra-progress'));analyticsCard(q('ultra-progress'));recordCard(q('ultra-progress'));
-measuresCard(q('ultra-progress'));recoveryCard(q('ultra-progress'));achievementsCard(q('ultra-progress'));if('indexedDB'in window&&typeof URL.createObjectURL==='function')photoCard(q('ultra-progress'));
-settingsCard(q('ultra-profile'));
+initHome();
+const openedPages=new Set();
+function ensureLegacy(page){
+ if(!page||openedPages.has(page))return;
+ openedPages.add(page);
+ if(page==='food')catalogCard(q('ultra-food'));
+ if(page==='gym'){sessionCard(q('ultra-gym'));libraryCard(q('ultra-gym'));templatesCard(q('ultra-gym'));}
+ if(page==='progress'){
+  const host=q('ultra-progress');
+  calendarCard(host);analyticsCard(host);recordCard(host);measuresCard(host);recoveryCard(host);achievementsCard(host);
+  if('indexedDB'in window&&typeof URL.createObjectURL==='function')photoCard(host);
+ }
+ if(page==='profile')settingsCard(q('ultra-profile'));
+}
 intelligence=window.initFitIntelligence?.({M,B,title,details,row,line,field,q,db:()=>db,state,change,needDay,fmt,shownWeight,today,effectiveGoals,show,tell});
-const eliteCtx={M,B,title,details,row,line,field,q,db:()=>db,state,change,needDay,fmt,shownWeight,today,dateSel,show,tell,render,library,begin,finishSession,settings,activeElapsed,vibe,download,effectiveGoals,pictureTask,picturesDB};
+const eliteCtx={M,B,title,details,row,line,field,q,db:()=>db,state,change,needDay,fmt,shownWeight,today,dateSel,show,tell,render,library,begin,finishSession,settings,activeElapsed,vibe,download,effectiveGoals,pictureTask,picturesDB,validateDiary:d=>validBackup(d)&&validateBackup(d),adoptDiary:d=>{db=d;loadProfile();weighHistoryUndo=null;refreshScanButtons();renderWeighHistories();render();}};
 elite.push(window.FitEliteInterface?.init(eliteCtx));
 const loadedElite=new Map();
 function openElite(key,file,build){
  if(loadedElite.has(key))return loadedElite.get(key);
- const promise=new Promise((ok,fail)=>{
+ const css=['elite-live','elite-nutrition','elite-report','ultimate-coach','ultimate-passport','ultimate-recovery','ultimate-food'].includes(file)
+  ? new Promise(ok=>{const link=M('link');link.rel='stylesheet';link.href='./'+file+'.css?v='+ver;link.onload=ok;link.onerror=()=>{link.remove();ok();};document.head.append(link);})
+  : Promise.resolve();
+ const js=new Promise((ok,fail)=>{
   const script=M('script');script.src='./'+file+'.js?v='+ver;
   script.onload=ok;script.onerror=()=>{script.remove();fail(Error('FitAI module'));};
   document.head.append(script);
- }).then(async()=>{
+ });
+ const promise=Promise.all([css,js]).then(async()=>{
   const mod=await build();
   if(mod!==undefined){elite.push(mod);mod?.refresh?.(document.querySelector('.page.active')?.id);}
   return mod;
@@ -861,6 +895,11 @@ function openElite(key,file,build){
  loadedElite.set(key,promise);return promise;
 }
 const loadLive=()=>openElite('live','elite-live',()=>window.initEliteLive(eliteCtx));
+const loadCoach=()=>openElite('ultimate-coach','ultimate-coach',()=>window.initUltimateCoach(eliteCtx));
+const loadPassport=()=>openElite('ultimate-passport','ultimate-passport',()=>window.initUltimatePassport(eliteCtx));
+const loadRecovery=()=>openElite('ultimate-recovery','ultimate-recovery',()=>window.initUltimateRecovery(eliteCtx));
+const loadFoodPro=()=>openElite('ultimate-food','ultimate-food',()=>{const f=window.initUltimateFood(eliteCtx);window.fitUltimateFood=f;return f;});
+const loadBackup=()=>openElite('backup','elite-backup',()=>{const b=window.FitEliteBackup.init(eliteCtx);window.fitUltimateBackup=b;return b;});
 const loadVoice=()=>openElite('voice','elite-voice',async()=>{
  const live=await loadLive();
  const voice=window.FitEliteVoice.init({...eliteCtx,live});
@@ -873,10 +912,10 @@ function loadOnVisit(page){
  const old=previousPage;previousPage=page;
  if(old===page)return;
  const tasks={
-  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice()])],
-  food:['ultra-food',()=>Promise.all([openElite('nutrition','elite-nutrition',()=>window.initEliteNutrition(eliteCtx)),loadVoice()])],
-  progress:['ultra-progress',()=>openElite('report','elite-report',()=>window.initEliteReport(eliteCtx))],
-  profile:['ultra-profile',()=>openElite('backup','elite-backup',()=>{window.FitEliteBackup.init(eliteCtx);return null;})]
+  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice(),loadCoach()])],
+  food:['ultra-food',()=>Promise.all([openElite('nutrition','elite-nutrition',()=>window.initEliteNutrition(eliteCtx)),loadVoice(),loadFoodPro()])],
+  progress:['ultra-progress',()=>Promise.all([openElite('report','elite-report',()=>window.initEliteReport(eliteCtx)),loadCoach(),loadPassport(),loadRecovery()])],
+  profile:['ultra-profile',loadBackup]
  };
  if(!tasks[page]||panelStatus.get(page)==='ready'||panelStatus.get(page)==='loading')return;
  const [host,start]=tasks[page];
@@ -891,6 +930,6 @@ q('home').querySelector('.quick-actions')?.append(B('LIVE',async()=>{
  try{const live=await loadLive();if(q('home').classList.contains('active')||q('gym').classList.contains('active'))live.open();}
  catch{tell('Не удалось открыть LIVE. Обычная тренировка доступна в Зале.');}
 },'u-primary'));
-navIcons();sourceText();refresh();initPWA();refreshTimers();
+navIcons();sourceText();render();window.FitUltra.booted=true;initPWA();refreshTimers();
 setInterval(refreshTimers,500);document.addEventListener('visibilitychange',refreshTimers);
 })();
