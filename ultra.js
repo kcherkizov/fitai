@@ -1,7 +1,7 @@
-/* FitAI PRO 7.5 PERFECTION — additive local features; legacy fitai_v1 remains canonical. */
+/* FitAI PRO 8.0 NEURAL — additive local features; legacy fitai_v1 remains canonical. */
 (()=>{'use strict';
 const q=id=>document.getElementById(id);
-const ver='7.5.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const ver='8.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fmt=x=>num.format(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const vals=(a)=>Array.isArray(a)?a:[];
@@ -458,7 +458,7 @@ function initHome(){
  const host=q('ultra-home');U.toast=M('div','','u-toast');U.toast.hidden=true;U.toast.setAttribute('role','status');document.body.append(U.toast);
  U.greeting=M('div',undefined,'u-hero');
  U.heroName=M('h2','FitAI PRO');U.heroDate=M('p','','muted');U.heroName.className='u-title';
- U.greeting.append(M('div','FITAI / 7.5 PERFECTION','u-kicker'),U.heroName,U.heroDate);
+ U.greeting.append(M('div','FITAI / 8.0 NEURAL','u-kicker'),U.heroName,U.heroDate);
  U.dashboard=M('div',undefined,'u-kpis');
  const go=(page,target)=>{show(page);q(target)?.scrollIntoView?.({block:'start'});};
  U.greeting.append(row(B('Фото еды',()=>{show('food');q('foodPhoto')?.click()}),B('Штрихкод',()=>go('food','barcode')),B('Тренировка',()=>{if(state().active)show('gym');else begin()})));
@@ -798,7 +798,7 @@ function settingsCard(root){
  const privacy=details(c,'Данные и версия');
  privacy.b.append(M('p','Для копии дневника, программ и настроек используй JSON. Архив фото скачивается отдельно в разделе «Резервная копия ELITE».','muted'),
   row(B('Питание CSV',()=>exportKind('food')),B('Тренировки CSV',()=>exportKind('gym')),B('Замеры CSV',()=>exportKind('measures'))),
-  M('p','7.5 PERFECTION · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
+  M('p','8.0 NEURAL · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
   B('Полностью сбросить данные',async()=>{
    if(prompt('Это удалит дневники, локальные фото и настройки. Сначала скачай копии. Для подтверждения введи УДАЛИТЬ:')!=='УДАЛИТЬ')return;
    try{if('indexedDB'in window)await pictureTask('readwrite',s=>s.clear());for(const k of ['fitai_v1','fitai_v1_pre_restore','fitai_v1_pre_migration','fitai_backup_meta'])localStorage.removeItem(k);location.reload()}
@@ -826,10 +826,21 @@ function initPWA(){
  document.body.append(control);
  let reloadArmed=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloadArmed) location.reload()});
- navigator.serviceWorker.register('./sw.js?v=7.5.0',{updateViaCache:'none'}).then(reg=>{
+ navigator.serviceWorker.getRegistration().then(existing=>{
+  const prior=existing?.active?.scriptURL||existing?.waiting?.scriptURL;
+  // Keep the installed script URL. The worker's verified release manifest defines the build,
+  // not its registration query string, so subsequent activations do not repeat the prompt.
+  const allowed=prior&&new URL(prior).origin===location.origin&&new URL(prior).pathname===new URL('./sw.js',location.href).pathname;
+  return navigator.serviceWorker.register(allowed?prior:'./sw.js',{updateViaCache:'none'});
+ }).then(reg=>{
   const ready=w=>{if(!w||!navigator.serviceWorker.controller)return;control.hidden=false;control.replaceChildren(M('span','Доступна новая версия FitAI.'),B('Обновить',()=>{reloadArmed=true;w.postMessage({type:'FITAI_ACTIVATE'})},'u-primary'))};
   ready(reg.waiting);
   reg.onupdatefound=()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')ready(w)})};
+  let lastCheck=0;
+  const check=()=>{if(navigator.onLine&&Date.now()-lastCheck>60000){lastCheck=Date.now();reg.update().catch(()=>{});}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+  window.addEventListener('online',check);
+  check();
  }).catch(()=>{});
 }
 function refresh(){
@@ -879,7 +890,7 @@ elite.push(window.FitEliteInterface?.init(eliteCtx));
 const loadedElite=new Map();
 function openElite(key,file,build){
  if(loadedElite.has(key))return loadedElite.get(key);
- const css=['elite-live','elite-nutrition','elite-report','ultimate-coach','ultimate-passport','ultimate-recovery','ultimate-food'].includes(file)
+ const css=['elite-live','elite-nutrition','elite-report','ultimate-coach','ultimate-passport','ultimate-recovery','ultimate-food','neural-ocr'].includes(file)
   ? new Promise(ok=>{const link=M('link');link.rel='stylesheet';link.href='./'+file+'.css?v='+ver;link.onload=ok;link.onerror=()=>{link.remove();ok();};document.head.append(link);})
   : Promise.resolve();
  const js=new Promise((ok,fail)=>{
@@ -900,6 +911,8 @@ const loadCoach=()=>openElite('ultimate-coach','ultimate-coach',()=>window.initU
 const loadPassport=()=>openElite('ultimate-passport','ultimate-passport',()=>window.initUltimatePassport(eliteCtx));
 const loadRecovery=()=>openElite('ultimate-recovery','ultimate-recovery',()=>window.initUltimateRecovery(eliteCtx));
 const loadFoodPro=()=>openElite('ultimate-food','ultimate-food',()=>{const f=window.initUltimateFood(eliteCtx);window.fitUltimateFood=f;return f;});
+const loadOCR=()=>openElite('neural-ocr','neural-ocr',()=>window.initNeuralOCR(eliteCtx));
+const loadFacts=()=>openElite('neural-facts','neural-facts',()=>window.initNeuralFacts(eliteCtx));
 const loadBackup=()=>openElite('backup','elite-backup',()=>{const b=window.FitEliteBackup.init(eliteCtx);window.fitUltimateBackup=b;return b;});
 const loadVoice=()=>openElite('voice','elite-voice',async()=>{
  const live=await loadLive();
@@ -913,8 +926,8 @@ function loadOnVisit(page){
  const old=previousPage;previousPage=page;
  if(old===page)return;
  const tasks={
-  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice(),loadCoach()])],
-  food:['ultra-food',()=>Promise.all([openElite('nutrition','elite-nutrition',()=>window.initEliteNutrition(eliteCtx)),loadVoice(),loadFoodPro()])],
+  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice(),loadCoach(),loadFacts()])],
+  food:['ultra-food',()=>Promise.all([openElite('nutrition','elite-nutrition',()=>window.initEliteNutrition(eliteCtx)),loadVoice(),loadFoodPro().then(loadOCR)])],
   progress:['ultra-progress',()=>Promise.all([openElite('report','elite-report',()=>window.initEliteReport(eliteCtx)),loadCoach(),loadPassport(),loadRecovery()])],
   profile:['ultra-profile',loadBackup]
  };
