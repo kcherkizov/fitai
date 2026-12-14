@@ -6,14 +6,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="fitai-build" content="6.0.0">
+<meta name="fitai-build" content="7.5.0">
 <meta name="theme-color" content="#111114">
-<title>FitAI PRO 6.0 ULTIMATE</title>
-<link rel="manifest" href="./manifest.webmanifest">
+<title>FitAI PRO 7.5 PERFECTION</title>
+<link rel="manifest" href="./manifest.webmanifest?v=7.5.0">
 <link rel="apple-touch-icon" href="./fitai-icon-192.png">
-<link rel="stylesheet" href="./ultra.css?v=6.0.0">
-<link rel="stylesheet" href="./elite.css?v=6.0.0">
-<link rel="stylesheet" href="./ultimate.css?v=6.0.0">
+<link rel="stylesheet" href="./ultra.css?v=7.5.0">
+<link rel="stylesheet" href="./elite.css?v=7.5.0">
+<link rel="stylesheet" href="./ultimate.css?v=7.5.0">
+<link rel="stylesheet" href="./perfection-search.css?v=7.5.0">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
@@ -162,6 +163,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <h1 class="wordmark"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h5l3-7 3 10 3-6h4"/></svg></span>FitAI<span class="brand-pro">PRO</span></h1>
 <input type="date" id="day" aria-label="Дата дневника">
 </header>
+<p id="fitStorageNote" class="card" role="status" hidden></p>
 
 <section id="home" class="page active"><div id="ultra-home"></div>
 <div class="card energy-card">
@@ -440,15 +442,23 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <button data-page="profile" onclick="show('profile')"><span>⚙</span>Профиль</button>
 </nav>
 
+<script src="./perfection-storage.js?v=7.5.0"></script>
 <script>
 const $=id=>document.getElementById(id);
 const localDate=()=>{
 const d=new Date();
 return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 };
-let db;
-try{db=JSON.parse(localStorage.getItem('fitai_v1'))}catch(e){}
-db=db||{days:{},profile:{name:'',k:2500,p:180,f:80,c:265,water:2500}};
+const makeEmptyDiary=()=>({days:{},profile:{name:'',k:2500,p:180,f:80,c:265,water:2500}});
+const diaryWriter=window.FitPerfectionStorage.create(()=>localStorage,'fitai_v1',makeEmptyDiary);
+let db=diaryWriter.initial;
+function commitFitDiary(next){return diaryWriter.commit(next);}
+function reportDiaryWrite(reason){
+ const messages={changed:'Дневник изменился в другой вкладке. Эта вкладка ничего не перезаписала. Скопируй черновик, если нужен, и обнови страницу.',unreadable:'Локальный дневник не читается. Старые данные не заменены. Восстанови проверенную копию через Профиль.',storage:'Не удалось сохранить данные. Черновик не записан; проверь доступ к хранилищу и свободное место.'};
+ const note=$('fitStorageNote');note.textContent=messages[reason]||messages.storage;note.hidden=false;return note.textContent;
+}
+window.addEventListener('storage',e=>{if(e.key==='fitai_v1'||e.key===null)reportDiaryWrite('changed');});
+if(diaryWriter.blocked)reportDiaryWrite('unreadable');
 $('day').value=localDate();
 
 function current(){
@@ -461,9 +471,14 @@ return db.days[$('day').value||localDate()]||{food:[],gym:[],water:0,weight:null
 }
 
 function save(){
-try{localStorage.setItem('fitai_v1',JSON.stringify(db))}
-catch(e){alert('Не удалось сохранить данные. Сделай резервную копию.')}
-render();
+ const result=commitFitDiary(db);
+ if(!result.ok){
+  try{db=diaryWriter.previous();}catch{}
+  reportDiaryWrite(result.reason);
+  return false;
+ }
+ $('fitStorageNote').hidden=true;
+ render();return true;
 }
 
 function show(page){
@@ -614,13 +629,13 @@ if(!total) return;
 const planned=e.submitter?.name==='plan';
 const editing = Boolean(diaryEdits.food);
 if (!saveDiaryEntry('food', planned, {name:x.name,meal:x.meal,grams,...total,...(window.FitUltra?.foodMetadata(grams)||{}),...(window.fitUltimateFood?.metadata(planned,editing)||{})})) return;
+if(!save())return;
 e.target.reset();
 window.fitUltimateFood?.clearPhoto();
 window.FitUltra?.setFoodExtras();
 $('foodEstimate').hidden=true;
 $('photoPortionHint').hidden=true;
 updatePortion();
-save();
 if(!planned && !editing) show('home');
 };
 
@@ -632,8 +647,8 @@ const detail=Array.isArray(edited?.setDetails)&&edited.setDetails.length;
 const updated=detail?{...edited,name:x.name,muscle:x.muscle}:{
 name:x.name,muscle:x.muscle,sets:Number(x.sets),reps:Number(x.reps),weight:Number(x.weight)};
 if(!saveDiaryEntry('gym',e.submitter?.name==='plan',updated)) return;
+if(!save())return;
 e.target.reset();
-save();
 };
 
 const diaryEdits = {food:null,gym:null};
@@ -806,8 +821,7 @@ function renderDiaryWeek(){
 $('weightForm').onsubmit=e=>{
 e.preventDefault();
 current().weight=Number(data(e.target).weight);
-e.target.reset();
-save();
+if(save())e.target.reset();
 };
 
 function loadProfile(){
@@ -1013,7 +1027,7 @@ try{
  localStorage.setItem('fitai_v1',JSON.stringify(restored));
 }
 catch{throw new Error('Не удалось записать копию. Текущие данные сохранены.');}
-db=restored;
+db=diaryWriter.recover();
 loadProfile();
 weighHistoryUndo=null;
 refreshScanButtons();
@@ -1533,7 +1547,7 @@ for(const p of predictions.filter(p=>p.score>=.07)){
 function getPhotoWorker(){
 clearTimeout(workerIdle);
 if(photoWorker) return photoWorker;
-const worker=new Worker('./food-photo.js?v=6.0.0',{type:'module'});
+const worker=new Worker('./food-photo.js?v=7.5.0',{type:'module'});
 worker.onmessage=({data})=>{
 if(data.job!==photoJob||photoWorker!==worker) return;
 if(data.status==='loading'){
@@ -1930,11 +1944,7 @@ const calibration={...db.profile.photoWeightCalibration};
 if(samples.length) calibration[key]=samples;
 else delete calibration[key];
 const next={...db,profile:{...db.profile,photoWeightCalibration:calibration}};
-try{
-localStorage.setItem('fitai_v1',JSON.stringify(next));
-}catch{
-return false;
-}
+const write=commitFitDiary(next);if(!write.ok){reportDiaryWrite(write.reason);return false;}
 db=next;
 weighHistoryUndo=undo;
 for(const item of mealFields.values()){
@@ -2418,12 +2428,7 @@ const food=entries.map(({total,...entry})=>({...entry,...total}));
 const next={...db,days:{...db.days,[date]:{...previous,food:[...previous.food,...food]}}};
 const message=$('photoMealMessage');
 message.hidden=false;
-try{
-localStorage.setItem('fitai_v1',JSON.stringify(next));
-}catch{
-message.textContent='Не удалось сохранить блюда. Черновик остался в форме.';
-return;
-}
+const write=commitFitDiary(next);if(!write.ok){message.textContent=reportDiaryWrite(write.reason);return;}
 db=next;
 mealFields.clear();
 photoDishes.replaceChildren();
@@ -2576,9 +2581,10 @@ $('workoutQuickFill').addEventListener('click',()=>{
 
 window.addEventListener('DOMContentLoaded',()=>{if(!window.FitUltra?.booted)render();},{once:true});
 </script>
-<script src="./intelligence.js?v=6.0.0"></script>
-<script src="./intelligence-ui.js?v=6.0.0"></script>
-<script src="./elite-interface.js?v=6.0.0"></script>
-<script src="./ultra.js?v=6.0.0"></script>
+<script src="./intelligence.js?v=7.5.0"></script>
+<script src="./intelligence-ui.js?v=7.5.0"></script>
+<script src="./elite-interface.js?v=7.5.0"></script>
+<script src="./perfection-search.js?v=7.5.0"></script>
+<script src="./ultra.js?v=7.5.0"></script>
 </body>
 </html>
