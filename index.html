@@ -6,11 +6,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="fitai-build" content="4.0.0">
 <meta name="theme-color" content="#111114">
-<title>FitAI PRO 3.0 ULTRA</title>
+<title>FitAI PRO 4.0 INTELLIGENCE</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./fitai-icon-192.png">
-<link rel="stylesheet" href="./ultra.css?v=3.0.1">
+<link rel="stylesheet" href="./ultra.css?v=4.0.0">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
@@ -247,6 +248,8 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <input id="barcode" type="text" inputmode="numeric" pattern="[0-9]{8}|[0-9]{12,14}" autocomplete="off" required>
 <div class="row"><button id="lookupButton">Найти</button><button type="button" class="secondary" id="scanButton">Камера</button></div>
 </form>
+<div class="row"><button type="button" class="secondary" id="scanPhotoButton">Штрихкод с фото</button></div>
+<input type="file" id="scanPhotoFile" accept="image/*" hidden>
 <video id="scanner" playsinline muted hidden></video>
 <p id="barcodeStatus" class="muted" role="status"></p>
 <a class="muted" href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Данные Open Food Facts</a>
@@ -468,7 +471,7 @@ stopScan();
 if(!$('cancelPhoto').hidden) cancelPhoto();
 }
 document.querySelectorAll('.page').forEach(e=>e.classList.toggle('active',e.id===page));
-document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.page===page));
+document.querySelectorAll('nav button').forEach(e=>{const active=e.dataset.page===page;e.classList.toggle('active',active);if(active)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')});
 window.scrollTo(0,0);
 render();
 }
@@ -1089,11 +1092,11 @@ function loadScanner(){
 if(scannerLibrary) return scannerLibrary;
 scannerLibrary=new Promise((resolve,reject)=>{
 const script=document.createElement('script');
-script.src='https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5';
+script.src='./zxing-browser.min.js';
 script.integrity='sha384-ylLhng89kD62+PVK1cjm4rAYg69zDlGrbbSfAE2Eb8Xqf8RoAQCMcRoUXZh7pAPC';
 script.crossOrigin='anonymous';
 script.referrerPolicy='no-referrer';
-script.onload=()=>resolve(window.ZXingBrowser);
+script.onload=()=>{if(window.ZXingBrowser)resolve(window.ZXingBrowser);else{script.remove();reject(new Error('Scanner unavailable'));}};
 script.onerror=()=>{script.remove();reject(new Error('Scanner unavailable'));};
 document.head.append(script);
 }).catch(error=>{
@@ -1118,6 +1121,7 @@ $('barcodeStatus').textContent='';
 }
 
 $('scanButton').onclick=async()=>{
+if($('scanPhotoButton').disabled)return;
 if(scanSession){
 stopScan();
 return;
@@ -1140,20 +1144,21 @@ stopScan();
 status.textContent='Сканирование завершено. Можно попробовать снова или ввести код.';
 },45000);
 try{
-const readerApi=await loadScanner();
-if(scanSession!==session) return;
 const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
 if(scanSession!==session){
 stream.getTracks().forEach(track=>track.stop());
 return;
 }
 session.stream=stream;
+const readerApi=await loadScanner();
+if(scanSession!==session) return;
 video.hidden=false;
 status.textContent='Наведи камеру на штрихкод упаковки.';
 const reader=new readerApi.BrowserMultiFormatOneDReader();
 const controls=await reader.decodeFromStream(stream,video,result=>{
 const code=result?.getText();
 if(scanSession!==session||!code||!barcodePattern.test(code)) return;
+stopScan();
 $('barcode').value=code;
 lookupBarcode(code);
 });
@@ -1166,6 +1171,29 @@ status.textContent='Камера недоступна. Проверь разре
 }
 };
 
+$('scanPhotoButton').onclick=()=>$('scanPhotoFile').click();
+$('scanPhotoFile').onchange=async e=>{
+ const input=e.target,file=input.files?.[0],button=$('scanPhotoButton'),status=$('barcodeStatus');
+ if(!file)return;
+ stopScan();
+ button.disabled=true;
+ status.textContent='Читаю штрихкод с фото…';
+ try{
+  if(file.size>20*1024*1024){status.textContent='Выбери фото до 20 МБ.';return;}
+  const [api,image]=await Promise.all([loadScanner(),photoPixels(file,1600)]);
+  const canvas=document.createElement('canvas');
+  canvas.width=image.width;canvas.height=image.height;
+  canvas.getContext('2d').putImageData(image,0,0);
+  const result=new api.BrowserMultiFormatOneDReader().decodeFromCanvas(canvas);
+  const code=result?.getText();
+  if(!code||!barcodePattern.test(code))throw new Error('Unsupported code');
+  $('barcode').value=code;lookupBarcode(code);
+ }catch{
+  status.textContent='Не прочитал штрихкод. Сними его крупнее или набери цифры вручную.';
+ }finally{
+  input.value='';button.disabled=false;
+ }
+};
 window.addEventListener('pagehide',stopScan);
 document.addEventListener('visibilitychange',()=>{
 if(document.hidden) stopScan();
@@ -1429,20 +1457,22 @@ return typeof source==='number' ?
 }
 
 function showPhotoOptions(predictions){
-if(!predictions.length){
+if(!predictions.length||predictions[0].score<.12){
 showPhotoStatus('Не удалось подобрать блюдо. Введи название вручную.');
 return;
 }
 showPhotoStatus(predictions[0].score<.45 ?
-'Модель не уверена. Если нужного блюда нет, введи название вручную.' :
+'Модель не уверена. Это варианты, не точное определение. Можно ввести блюдо вручную.' :
 'Выбери подходящий вариант и проверь предложенный вес.');
-for(const {label} of predictions){
+for(const {label,score} of predictions.filter(p=>p.score>=.07)){
 const {key,name}=photoDishLabel(label);
 const button=document.createElement('button');
 button.type='button';
 button.className='secondary full photo-match';
-button.textContent=name;
+button.textContent=name+(score<.30?' · низкая уверенность':'');
 button.onclick=()=>{
+if(diaryEdits.food){showPhotoStatus('Сначала сохрани или отмени правку записи.');return;}
+window.FitUltra?.setFoodExtras();
 lookupRequest?.abort();
 lookupRequest=null;
 $('lookupButton').disabled=false;
@@ -1452,9 +1482,9 @@ const estimate=Object.hasOwn(foodEstimates,key)?foodEstimates[key]:null;
 form.name.value=name;
 const portion=photoPortions.get(key);
 const hint=$('photoPortionHint');
-form.grams.value=portion?.[0]??'';
+form.grams.value=score>=.3?portion?.[0]??'':'';
 hint.hidden=!portion;
-hint.textContent=portion?photoPortionHint(portion):'';
+hint.textContent=portion?(score>=.3?photoPortionHint(portion):'Взвесь порцию и введи вес: модель не уверена в блюде.'):'';
 macroKeys.forEach((field,i)=>{form[field].value=estimate?estimate[i+1]:'';});
 $('foodEstimate').hidden=!estimate;
 if(estimate) $('foodEstimateLink').href=nutritionSource(estimate);
@@ -1470,7 +1500,7 @@ photoMatches.append(button);
 
 function getPhotoWorker(){
 if(photoWorker) return photoWorker;
-const worker=new Worker('./food-photo.js',{type:'module'});
+const worker=new Worker('./food-photo.js?v=4.0.0',{type:'module'});
 worker.onmessage=({data})=>{
 if(data.job!==photoJob||photoWorker!==worker) return;
 if(data.status==='loading'){
@@ -1499,13 +1529,15 @@ photoWorker=worker;
 return worker;
 }
 
-async function photoPixels(file){
+async function photoPixels(file,limit=512){
 const url=URL.createObjectURL(file);
 try{
 const img=new Image();
 img.src=url;
-await img.decode();
-const ratio=Math.min(1,512/Math.max(img.naturalWidth,img.naturalHeight));
+if(typeof img.decode==='function'){try{await img.decode();}catch(e){if(!img.complete||!img.naturalWidth)throw e;}}
+else if(!img.complete)await new Promise((ok,fail)=>{img.onload=ok;img.onerror=fail;});
+if(!img.naturalWidth)throw new Error('Empty image');
+const ratio=Math.min(1,limit/Math.max(img.naturalWidth,img.naturalHeight));
 const canvas=document.createElement('canvas');
 canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
 canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
@@ -1552,7 +1584,7 @@ try{
 const worker=getPhotoWorker();
 showPhotoStatus('Готовлю распознавание…');
 photoTimer=setTimeout(()=>cancelPhoto('Модель не успела загрузиться или обработать фото. Попробуй ещё раз.'),180000);
-worker.postMessage({job,width:image.width,height:image.height,pixels:image.data},[image.data.buffer]);
+worker.postMessage({job,width:image.width,height:image.height,pixels:image.data,retryCrop:true},[image.data.buffer]);
 }catch{
 cancelPhoto('Не удалось запустить модель. Введи блюдо вручную.');
 }
@@ -1826,9 +1858,7 @@ return isObject(calibrations)&&Object.entries(calibrations).every(([key,stored])
 
 function averagePhotoCorrection(samples){
 if(!samples.length) return null;
-const factors=samples.map(photoSampleFactor);
-const usable=factors.length>=3?factors.sort((a,b)=>a-b).slice(1,-1):factors;
-return usable.reduce((sum,value)=>sum+value,0)/usable.length;
+return window.FitIntelligence?window.FitIntelligence.calibration(samples):samples.map(photoSampleFactor).reduce((a,b)=>a+b,0)/samples.length;
 }
 
 function dishCalibration(dish){
@@ -1850,7 +1880,7 @@ dish.rememberWeight.disabled=!known||reading===null||!!marking||!between(measure
 dish.forgetWeight.hidden=!count;
 dish.forgetWeight.disabled=!!marking;
 dish.calibrationLabel.textContent=known?'Поправка для «'+foodNames.get(dish.key)+'». '+
-  (count?'Учтено взвешиваний: '+count+'.':'Добавь фактический вес, когда готова разметка блюда.'):'';
+  (count?'Есть взвешивания: '+count+'. Поправка меняется постепенно, чтобы один замер не давал резкого скачка.':'Добавь фактический вес, когда готова разметка блюда.'):'';
 }
 
 function writeWeighHistory(key,samples,undo=null,replacement=null){
@@ -2151,7 +2181,7 @@ const scan=multiScan;
 const region=scan.regions[scan.index];
 if(scan.automatic){
 const best=predictions[0];
-if(best?.score>=(region.bounds ? .22 : .4)) scan.options.push({...best,region});
+if(best?.score>=(scan.fillDraft ? .66 : region.bounds ? .26 : .4)) scan.options.push({...best,region});
 }else{
 scan.options=predictions.map(prediction=>({...prediction,region}));
 }
@@ -2503,6 +2533,8 @@ $('workoutQuickFill').addEventListener('click',()=>{
 
 render();
 </script>
-<script src="./ultra.js?v=3.0.1"></script>
+<script src="./intelligence.js?v=4.0.0"></script>
+<script src="./intelligence-ui.js?v=4.0.0"></script>
+<script src="./ultra.js?v=4.0.0"></script>
 </body>
 </html>
