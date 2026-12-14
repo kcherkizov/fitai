@@ -39,12 +39,12 @@ function search(index,query,limit=24){
  }
  return hits.sort((a,b)=>b[1]-a[1]||((b[0].date||'').localeCompare(a[0].date||''))).slice(0,limit).map(x=>x[0]);
 }
-function init({M,B,q,db,show,openLive}){
+function init({M,B,q,db,show,openLive,trigger:existing}){
  const header=document.querySelector('header');
  if(!header)return {};
- const trigger=B('⌕',()=>open(),'secondary');trigger.classList.add('p7-search-trigger');
+ const trigger=existing||B('⌕',()=>open(),'secondary');trigger.classList.add('p7-search-trigger');
  trigger.setAttribute('aria-label','Поиск по FitAI');trigger.setAttribute('title','Поиск по FitAI · Ctrl/⌘ K');
- header.classList.add("p7-search-header");header.append(trigger);
+ header.classList.add("p7-search-header");if(!existing)header.append(trigger);
  const dialog=M('dialog',undefined,'p7-search');dialog.setAttribute('aria-label','Поиск по FitAI');dialog.hidden=true;
  const top=M('div',undefined,'p7-search-top');
  const form=M('form');form.setAttribute('role','search');
@@ -111,7 +111,7 @@ function init({M,B,q,db,show,openLive}){
    if(visible)close();else open();
   }
  });
- return {refresh(){}};
+ return {open,refresh(){}};
 }
 return {collect,search,init};
 });

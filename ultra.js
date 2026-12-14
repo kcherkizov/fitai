@@ -906,7 +906,25 @@ function openElite(key,file,build){
  loadedElite.set(key,promise);return promise;
 }
 const loadLive=()=>openElite('live','elite-live',()=>window.initEliteLive(eliteCtx));
-elite.push(window.initPerfectionSearch?.({...eliteCtx,openLive:()=>loadLive().then(x=>x.open()).catch(()=>tell('Не удалось открыть LIVE.'))}));
+let searchReady=false;
+const searchTrigger=B('⌕',activateSearch,'secondary');
+searchTrigger.classList.add('p7-search-trigger');
+searchTrigger.setAttribute('aria-label','Поиск по FitAI');
+searchTrigger.setAttribute('title','Поиск по FitAI · Ctrl/⌘ K');
+const searchHeader=document.querySelector('header');
+searchHeader?.classList.add('p7-search-header');
+searchHeader?.append(searchTrigger);
+function activateSearch(){
+ openElite('perfection-search','perfection-search',()=>{
+  const mod=window.initPerfectionSearch({...eliteCtx,trigger:searchTrigger,openLive:()=>loadLive().then(x=>x.open()).catch(()=>tell('Не удалось открыть LIVE.'))});
+  searchReady=true;
+  return mod;
+ }).then(mod=>mod.open()).catch(()=>tell('Поиск пока не загрузился. Повтори попытку.'));
+}
+document.addEventListener('keydown',e=>{
+ if(searchReady||e.isComposing||e.altKey||!(e.metaKey||e.ctrlKey)||String(e.key).toLowerCase()!=='k'||document.querySelector('dialog[open]'))return;
+ e.preventDefault();activateSearch();
+});
 const loadCoach=()=>openElite('ultimate-coach','ultimate-coach',()=>window.initUltimateCoach(eliteCtx));
 const loadPassport=()=>openElite('ultimate-passport','ultimate-passport',()=>window.initUltimatePassport(eliteCtx));
 const loadRecovery=()=>openElite('ultimate-recovery','ultimate-recovery',()=>window.initUltimateRecovery(eliteCtx));

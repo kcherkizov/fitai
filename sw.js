@@ -44,9 +44,9 @@ const FILES=[
  './fitai-icon-512.png',
 ];
 // Generated after all release files are final. See the release build instructions.
-const RELEASE_ID='1059b6e471b3910a6386';
+const RELEASE_ID='65e99e966dc12911009f';
 const RELEASE_SHA={
- "./": "ed1862eb3e009cc3a09fc766c27028960a90735845adeb4cdcc04a10bede5d44",
+ "./": "bf3270f5300fdf4d305a2cc8da888dfca3a5eeb610f29dcf39fd39fe29ddb661",
  "./ultra.css?v=10.0.0": "17589a362251179b376066b6fac4b538481ae81a634cc0c202c3590d17eb2cee",
  "./ultimate.css?v=10.0.0": "58fa0ac416682841c9cdecb36f69c911c1b6e087a7c3d8c9e8823fc991d453f2",
  "./ultimate-coach.js?v=10.0.0": "e8e82c28572dbb6c0ecd3df24ffae111550a4d5f0ea7225e62e0776deee9d82e",
@@ -75,9 +75,9 @@ const RELEASE_SHA={
  "./athlete-cycles.js?v=10.0.0": "b9dc785953f547bb0841e989f0d4111f0ca7feecb77b4ce08ac8e3651e1d3c95",
  "./athlete-cycles.css?v=10.0.0": "b4a1afac044fef0bc6c95d5d0f30682ec2b1636303c6e3b4cafc37a29019f5e5",
  "./athlete-analytics.js?v=10.0.0": "5858a33b032b8064339d9ff79296765e98bd96b80920d1ee64857369ae521485",
- "./ultra.js?v=10.0.0": "2f9d37bb07e04fad42a283bcde4279e5d68bd4ae128d4a41c2d18930fe02b91a",
+ "./ultra.js?v=10.0.0": "8f51a13dc276d410821093ef92e9d3c41e77b2b84c6fe57819df7be133e96d7d",
  "./perfection-storage.js?v=10.0.0": "6656a5f3dacd9427941f89734c62b9533dae969bb2617902ab6e2f9684e16768",
- "./perfection-search.js?v=10.0.0": "3bb22a1204e8ce7775626f4a3a10a2e66d89ff528265a7ce080be224ab6ddc43",
+ "./perfection-search.js?v=10.0.0": "b0bf3538572c6fa470a3bb6b2fdc2a37cf52253248223c299aba69ef087883e4",
  "./perfection-search.css?v=10.0.0": "14395a946eb3fa3e0ba538c9236b00e915acbb31c4901583caea806cb0c301b1",
  "./intelligence.js?v=10.0.0": "a18363e78255bd68ac78cb42407e4ab728493f4208a8a74b6750e32df986a05b",
  "./intelligence-ui.js?v=10.0.0": "4da92ee1c214b67b5b7467d7a0e2b055573ae48fa5b447821e4e48b0a976f321",
