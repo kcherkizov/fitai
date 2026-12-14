@@ -29,15 +29,83 @@
  }
  const working=x=>detail(x)||(x?.kind==='Суперсет'&&typeof x.roundId==='string'&&legacy(x));
  const workCount=e=>types(e?.sets).filter(working).length;
+ const cents=(x,max)=>finite(x,0,max)&&Math.abs(x*100-Math.round(x*100))<1e-6?Math.round(x*100):null;
+ function parsePlates(text){
+  if(typeof text!=='string'||text.length>500)return null;
+  const rows=text.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean);
+  if(rows.length>16)return null;
+  const found=new Map();
+  for(const row of rows){
+   const m=/^(\d{1,3}(?:[.,]\d{1,2})?)\s*[xх×*]\s*(\d{1,2})$/iu.exec(row);
+   if(!m)return null;
+   const weight=Number(m[1].replace(',','.')),count=Number(m[2]),n=cents(weight,500);
+   if(!n||count<1||count+(found.get(n)||0)>50)return null;
+   found.set(n,count+(found.get(n)||0));
+  }
+  return [...found].map(([n,pairs])=>({weight:n/100,pairs}));
+ }
+ function plates(target,bar,inventory){
+  const goal=cents(target,11023.2),bare=cents(bar,11023.2);
+  if(goal===null||bare===null||bare>goal||!Array.isArray(inventory)||inventory.length>16)return null;
+  const joined=new Map();
+  for(const item of inventory){
+   const mass=cents(item?.weight,500), count=item?.pairs;
+   if(!mass||!Number.isInteger(count)||count<1||count+(joined.get(mass)||0)>50)return null;
+   joined.set(mass,count+(joined.get(mass)||0));
+  }
+  const items=[...joined].sort((a,b)=>b[0]-a[0]);
+  const gcd=(x,y)=>y?gcd(y,x%y):x;
+  const scale=items.reduce((a,[x])=>gcd(a,x),0)||1;
+  const cap=Math.min(Math.floor((goal-bare)/(2*scale)),items.reduce((n,[x,c])=>n+x/scale*c,0));
+  const inf=32767;
+  let prev=new Int16Array(cap+1);prev.fill(inf);prev[0]=0;
+  const history=[],queue=new Int32Array(cap+1);
+  // Bounded knapsack. One sliding minimum per residue class gives the
+  // fewest plates at each reachable symmetric weight without exponential search.
+  for(const [mass,maxPairs] of items){
+   const w=mass/scale,next=new Int16Array(cap+1),take=new Uint8Array(cap+1);next.fill(inf);
+   for(let r=0;r<w&&r<=cap;r++){
+    let tail=0, head=0;
+    for(let i=0,v=r;v<=cap;i++,v+=w){
+     while(head<tail&&queue[head]<i-maxPairs)head++;
+     const score=prev[v]-i;
+     if(prev[v]!==inf){
+      while(tail>head&&prev[r+w*queue[tail-1]]-queue[tail-1]>=score)tail--;
+      queue[tail++]=i;
+     }
+     if(head<tail){const k=i-queue[head];next[v]=prev[v-k*w]+k;take[v]=k;}
+    }
+   }
+   history.push(take);prev=next;
+  }
+  let reached=cap;while(reached>0&&prev[reached]===inf)reached--;
+  const actual=bare+2*reached*scale, plan=[];
+  for(let i=items.length-1;i>=0;i--){
+   const [mass]=items[i],n=history[i][reached];
+   if(n){plan.push({weight:mass/100,perSide:n});reached-=n*mass/scale;}
+  }
+  return {total:actual/100,gap:(goal-actual)/100,exact:goal===actual,perSide:plan.reverse()};
+ }
  const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj??{},key);
  const allowedIndex=(s,n)=>Number.isInteger(n)&&n>=0&&n<types(s.exercises).length;
- const liveData=s=>s.eliteLive&&typeof s.eliteLive==='object'&&!Array.isArray(s.eliteLive)?s.eliteLive:{};
+ const liveData=s=>s?.eliteLive&&typeof s.eliteLive==='object'&&!Array.isArray(s.eliteLive)?s.eliteLive:{};
+ const skipped=(s,i)=>liveData(s).skipped?.[i]===true;
+ const validRest=s=>Number.isInteger(s)&&finite(s,5,600);
+ function exerciseRest(s,i,fallback){
+  const value=liveData(s).rests?.[i];
+  return validRest(value)?value:validRest(fallback)?fallback:90;
+ }
+ function setExerciseRest(s,i,seconds){
+  if(!allowedIndex(s,i)||!(seconds===null||validRest(seconds)))return false;
+  const rests={...liveData(s).rests};if(seconds===null)delete rests[i];else rests[i]=seconds;
+  s.eliteLive={...liveData(s),rests};return true;
+ }
  function paired(s,i){
   const n=liveData(s).pairs?.[i];
   return allowedIndex(s,n)&&n!==i&&liveData(s).pairs?.[n]===i?n:null;
  }
  function group(s,i,j){
-  if(!allowedIndex(s,i)||(j!==null&&(!allowedIndex(s,j)||i===j)))return false;
+  if(!allowedIndex(s,i)||skipped(s,i)||(j!==null&&(!allowedIndex(s,j)||skipped(s,j)||i===j)))return false;
   const pairs={...liveData(s).pairs};
   for(const a of j===null?[i]:[i,j]){
    const b=paired(s,a);delete pairs[a];if(b!==null)delete pairs[b];
@@ -50,27 +118,30 @@
   const order=s.exercises.map((_,i)=>i);
   order.splice(to,0,order.splice(from,1)[0]);
   const index=new Map(order.map((old,n)=>[old,n]));
-  const l=liveData(s), goals={},pairs={};
+  const l=liveData(s), goals={},pairs={},rests={},halted={};
   for(const old of order){
    const n=index.get(old),g=l.goals?.[old],p=paired(s,old);
    if(Number.isInteger(g)&&finite(g,1,20))goals[n]=g;
    if(p!==null)pairs[n]=index.get(p);
+   if(validRest(l.rests?.[old]))rests[n]=l.rests[old];
+   if(skipped(s,old))halted[n]=true;
   }
   const pending=l.pending&&{...l.pending,from:index.get(l.pending.from),to:index.get(l.pending.to)};
   s.exercises=order.map(i=>s.exercises[i]);
-  s.eliteLive={...l,index:index.get(l.index)??to,orderRev:(Number.isInteger(l.orderRev)?l.orderRev+1:1),goals,pairs,pending:pending&&Number.isInteger(pending.from)&&Number.isInteger(pending.to)?pending:null};
+  s.eliteLive={...l,index:index.get(l.index)??to,orderRev:(Number.isInteger(l.orderRev)?l.orderRev+1:1),goals,pairs,rests,skipped:halted,pending:pending&&Number.isInteger(pending.from)&&Number.isInteger(pending.to)?pending:null};
   return true;
  }
+ const snapKeys=['index','goals','pairs','rests','skipped','pending','firstAt'];
  function stamp(s){
   const l=liveData(s);
   // Compare persisted active state including legacy changes; undo must never delete a different set.
-  const text=JSON.stringify([s.id,s.exercises,s.restUntil,s.startedAt,s.pausedAt,s.elapsed,l.goals,l.pairs,l.pending]);
+  const text=JSON.stringify([s.id,s.exercises,s.restUntil,s.startedAt,s.pausedAt,s.elapsed,l.goals,l.pairs,l.rests,l.skipped,l.pending]);
   let h=2166136261,g=16777619;for(let i=0;i<text.length;i++){h=Math.imul(h^text.charCodeAt(i),16777619);g=Math.imul(g^text.charCodeAt(i),1103515245);}
   return text.length+':'+(h>>>0)+':'+(g>>>0);
  }
  function beforeAction(s,label,op){
   const l=liveData(s),saved={};
-  for(const k of ['index','goals','pairs','pending','firstAt'])if(own(l,k))saved[k]=l[k];
+  for(const k of snapKeys)if(own(l,k))saved[k]=l[k];
   return {label,op,live:saved,restUntil:s.restUntil,startedAt:s.startedAt,pausedAt:s.pausedAt,elapsed:s.elapsed};
  }
  function markAction(s,b){s.eliteLive={...liveData(s),undo:{...b,post:stamp(s)}};}
@@ -89,11 +160,48 @@
    s.exercises.pop();
   }else if(op.kind==='move'){
    if(!move(s,op.to,op.from))return false;
+  }else if(op.kind==='replace'){
+   if(!allowedIndex(s,op.index)||types(s.exercises[op.index].sets).length||
+      !op.original||!nameOK(op.original.name,100)||!nameOK(op.original.muscle,40)||
+      !nameOK(op.original.equipment??'',70,true)||!nameOK(op.original.note??'',220,true)||
+      !Array.isArray(op.original.sets)||op.original.sets.length)return false;
+   s.exercises[op.index]=op.original;s.eliteLive={...liveData(s),orderRev:nextRev(s)};
+  }else if(op.kind==='split'){
+   if(!allowedIndex(s,op.index)||types(s.exercises[op.index].sets).length)return false;
+   const end=s.exercises.length-1;
+   if(op.index!==end&&!move(s,op.index,end))return false;
+   s.exercises.pop();s.eliteLive={...liveData(s),orderRev:nextRev(s)};
   }else if(op.kind!=='state')return false;
   const l={...liveData(s)};
-  for(const k of ['index','goals','pairs','pending','firstAt','undo'])delete l[k];
-  for(const k of ['index','goals','pairs','pending','firstAt'])if(own(live,k))l[k]=live[k];
+  for(const k of [...snapKeys,'undo'])delete l[k];
+  for(const k of snapKeys)if(own(live,k))l[k]=live[k];
   s.eliteLive=l;s.restUntil=restUntil;s.startedAt=startedAt;s.pausedAt=pausedAt;s.elapsed=elapsed;return true;
+ }
+ const nextRev=s=>Number.isSafeInteger(liveData(s).orderRev)?liveData(s).orderRev+1:1;
+ const nameOK=(x,max,empty=false)=>typeof x==='string'&&x.length<=max&&(empty||!!x.trim());
+ function substitute(s,i,candidate,days){
+  if(!allowedIndex(s,i)||pendingFor(s)||skipped(s,i))return {error:'Заверши текущую серию и выбери незаменённое упражнение.'};
+  const original=s.exercises[i], l=liveData(s);
+  if(paired(s,i)!==null)return {error:'Сними связь суперсета перед заменой.'};
+  if(!nameOK(candidate?.name,100)||!nameOK(candidate?.muscle,40)||!nameOK(candidate?.equipment??'',70,true)||
+     key(original.muscle)!==key(candidate.muscle)||same(original,candidate)||s.exercises.some(e=>same(e,candidate)))
+     return {error:'Нужен другой аналог из той же группы, которого ещё нет в тренировке.'};
+  const sets=types(original.sets),rest=l.rests?.[i],remaining=target(s,i,days)-workCount(original);
+  if(sets.length&&remaining<=0)return {error:'Цель уже выполнена. Для дополнительного упражнения используй «Добавить в LIVE».'};
+  if(sets.length&&s.exercises.length>=maxMoves)return {error:'В тренировке уже 80 упражнений. Записанные подходы не менялись.'};
+  const replacement={name:candidate.name,muscle:candidate.muscle,equipment:candidate.equipment??'',note:'',sets:[]};
+  if(!sets.length){
+   const b=beforeAction(s,'замена упражнения',{kind:'replace',index:i,original});
+   s.exercises[i]=replacement;s.eliteLive={...l,index:i,orderRev:nextRev(s)};markAction(s,b);
+   return {index:i,split:false};
+  }
+  const next=i+1,b=beforeAction(s,'замена упражнения',{kind:'split',index:next});
+  s.exercises.push(replacement);
+  if(next!==s.exercises.length-1)move(s,s.exercises.length-1,next);
+  const fresh=liveData(s);
+  s.eliteLive={...fresh,index:next,orderRev:nextRev(s),goals:{...fresh.goals,[next]:remaining},skipped:{...fresh.skipped,[i]:true}};
+  if(validRest(rest))setExerciseRest(s,next,rest);
+  markAction(s,b);return {index:next,split:true};
  }
  function pendingFor(s){
   const p=liveData(s).pending;
@@ -105,8 +213,8 @@
   return null;
  }
  function addLiveSet(s,i,step,days,options){
-  const e=s.exercises[i],t=options.now, restMs=options.restMs;
-  if(!e||!step||s.pausedAt||e.sets.length>=maxSets)return {error:'Не удалось записать подход.'};
+  const e=s.exercises[i],t=options.now, restMs=exerciseRest(s,i,options.restMs/1000)*1000;
+  if(!e||!step||skipped(s,i)||s.pausedAt||e.sets.length>=maxSets)return {error:skipped(s,i)?'Это упражнение заменено. Его подходы сохранены; продолжи на замене.':'Не удалось записать подход.'};
   const p=pendingFor(s), partner=paired(s,i), last=types(e.sets).at(-1);
   const wantsDrop=!!options.followDrop;
   if(p&&(p.to!==i||step.kind!==(p.kind==='pair'?'Суперсет':'Дроп-сет')))return {error:p.kind==='pair'?'Заверши вторую часть суперсета или закрой раунд.':'Запиши ступень дроп-сета или заверши серию.'};
@@ -127,13 +235,14 @@
   if(wantsDrop){pending={kind:'drop',from:i,to:i,at:t};next=i;newRest=0;}
   else if(step.kind==='Рабочий'&&options.advance)next=nextIndex(s,i,days);
   s.eliteLive={...l,index:next,pending,firstAt:l.firstAt??t};
+  if(newRest>0)record.restSeconds=restMs/1000;
   s.restUntil=newRest;markAction(s,b);
   return {next,pending,record};
  }
 
  function nextIndex(s,i,days){
   if(s.exercises.length<2||workCount(s.exercises[i])<target(s,i,days))return i;
-  for(let n=i+1;n<s.exercises.length;n++)if(workCount(s.exercises[n])<target(s,n,days))return n;
+  for(let n=i+1;n<s.exercises.length;n++)if(!skipped(s,n)&&workCount(s.exercises[n])<target(s,n,days))return n;
   return i;
  }
  function entries(days,exercise,before){
@@ -166,7 +275,7 @@
   const {M,B,title,row,field,q,db,state,change,shownWeight,show,tell,library,begin,finishSession,settings,activeElapsed,vibe}=ctx;
   const targetHost=q('ultra-gym');
   if(!targetHost)return null;
-  const card=title(targetHost,'LIVE WORKOUT 2.0','Порядок упражнений, суперсеты, дроп-сеты и отмена последнего действия. Обычный редактор тренировки остаётся.');
+  const card=title(targetHost,'LIVE WORKOUT · ATHLETE','Отдых по упражнениям, расчёт дисков и замены без удаления подходов. Суперсеты, дроп-сеты и отмена остались.');
   card.classList.add('elite-live-entry');
   let dialog, header, rest, timer, announce, pane, dock, voiceHost, finishView, workView, openButton, lastFocused, tickId, pos=0, focusId=null, lastForm=null, lastGraph=null, lastDone=null;
   let isOpen=false, openedNative=false;
@@ -271,7 +380,8 @@
   }
   function closeSeries(){
    const s=get();if(!s||!pendingFor(s))return;
-   if(!stateAction(s,'завершение серии',a=>{a.eliteLive={...liveData(a),pending:null};a.restUntil=Date.now()+restDuration();}))
+   const p=pendingFor(s),at=p.kind==='pair'?p.from:p.to;
+   if(!stateAction(s,'завершение серии',a=>{a.eliteLive={...liveData(a),pending:null};a.restUntil=Date.now()+exerciseRest(a,at,restDuration()/1000)*1000;}))
       return showError('Не удалось завершить серию.');
    lastForm=null;draw();announce.textContent='Серия закрыта; отмеченные подходы не менялись. Таймер запущен.';
   }
@@ -281,6 +391,50 @@
    if(!change(u=>u.active?.id===s.id&&undoAction(u.active)))return showError('Не удалось отменить действие.');
    syncIndex(liveData(get()).index??pos);
    announce.textContent='Отменено: '+label+'.';draw();
+  }
+  function replaceMove(){
+   const s=get(),i=pos,v=replacePick.input.value;
+   if(!s||v==='')return showError('Выбери замену из этой мышечной группы.');
+   const candidate=library()[Number(v)];
+   const hasSets=types(s.exercises[i]?.sets).length>0;
+   if(hasSets&&!window.confirm('Оставить записанные подходы у исходного упражнения и перенести невыполненную цель на замену?'))return;
+   let result;
+   const ok=change((u,d)=>{if(u.active?.id!==s.id)return false;
+    result=substitute(u.active,i,candidate,d.days);if(result.error)return false;
+   });
+   if(!ok)return showError(result?.error||'Не удалось сохранить замену.');
+   syncIndex(result.index);draw();
+   announce.textContent=result.split?'Исходные подходы сохранены. Остальные запиши на замене.':'Упражнение заменено. Дневник не менялся.';
+  }
+  function putRest(raw){
+   const s=get(),i=pos;
+   if(!s||!allowedIndex(s,i)||skipped(s,i))return false;
+   if(!(raw===null||validRest(raw)))return showError('Отдых на упражнение: целое число от 5 до 600 секунд.');
+   if(!stateAction(s,'отдых упражнения',a=>setExerciseRest(a,i,raw)))return showError('Не удалось сохранить отдых.');
+   announce.textContent=raw===null?'Вернули общий отдых.':'Отдых между подходами: '+raw+' сек. Уже запущенный таймер не изменён.';
+   draw();return true;
+  }
+  const plateLabel=x=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(x)+' '+unit();
+  function updatePlates(){
+   const inventory=parsePlates(plateInventory.input.value), n=plateTarget.node.valueAsNumber, b=plateBar.node.valueAsNumber;
+   const result=inventory&&plates(n,b,inventory);
+   plateOutput.replaceChildren();
+   if(!result){
+    plateOutput.textContent=inventory?'Введи массу грифа и цель (не ниже грифа), до двух знаков после запятой.':'Введи пары в формате «20 × 2; 2,5 × 1». Не смешивай килограммы и фунты.';
+    return;
+   }
+   plateOutput.append(M('strong',(result.exact?'Ровно ':'Ближайший вес снизу: ')+plateLabel(result.total)));
+   if(!result.exact)plateOutput.append(M('p','До цели не хватает '+plateLabel(result.gap)+'.','e5l-caption'));
+   plateOutput.append(M('p',result.perSide.length?'На каждую сторону: '+result.perSide.map(x=>x.perSide+' × '+plateLabel(x.weight)).join(' + ')+'.':'Только гриф, без дисков.','e5l-caption'));
+   const forExercise=selection();
+   if(forExercise)plateOutput.append(B('Подставить рассчитанный вес',()=>{
+    const sel=selection();
+    if(!sel||JSON.stringify(sel)!==JSON.stringify(forExercise)||get()?.pausedAt||skipped(get(),sel.exerciseIndex))return showError('Упражнение или серия изменились. Пересчитай вес.');
+    const kg=toKg(result.total);
+    if(!finite(kg,0,5000))return showError('Вес выходит за пределы формы.');
+    weight.node.value=String(result.total);weight.node.dataset.prefill='';
+    announce.textContent='Вес подставлен в форму. Подход ещё не записан.';
+   }));
   }
   function updateClock(){
    if(!isOpen||lastDone||!timer)return;
@@ -316,6 +470,8 @@
   }
   let reps,weight,kind,goal,workStatus,submit,prevBtn,nextBtn,pauseBtn,moveName,moveCaption,prevCaption,graph,setsList,extra,extraRpe,extraRir,extraNote;
   let exercisePick,pickWrap,sortSelectFingerprint='',orderList,orderRef,orderFingerprint='',pairPick,pairRef,pairButton,pairHelp,pairFingerprint='',finishSeries,seriesStatus,dropToggle,undoBtn,fastRow;
+  let restField,restHint,restReset,restFingerprint='',startLabel,replaceRef,replacePick,replaceHint,replaceAction,replaceFingerprint='';
+  let plateRef,plateTarget,plateBar,plateInventory,plateOutput,plateUnit='';
   function steppers(input,label,step,min,max){
    const box=M('div',undefined,'e5l-stepper');
    const update=d=>{const v=Number.isFinite(input.node.valueAsNumber)?input.node.valueAsNumber:0;input.node.value=String(Math.round(Math.min(Number(input.node.max)||max,Math.max(min,v+d))*1000)/1000);};
@@ -329,15 +485,15 @@
    if(typeof dialog.showModal!=='function')dialog.hidden=true;
    const shell=M('div',undefined,'e5l-shell');
    header=M('header',undefined,'e5l-top');
-   const heading=M('h2','LIVE WORKOUT 2.0');heading.id='elite-live-heading';
-   const liveLabel=M('span','FITAI / ULTIMATE','e5l-kicker');
+   const heading=M('h2','LIVE WORKOUT · ATHLETE');heading.id='elite-live-heading';
+   const liveLabel=M('span','FITAI / MASTER','e5l-kicker');
    const text=M('div');text.append(liveLabel,heading);
    const x=B('Выйти',close,'secondary');x.dataset.close='1';header.append(text,x);
    workView=M('div',undefined,'e5l-work');
    const clocks=M('div',undefined,'e5l-clocks'),restLabel=M('div',undefined,'e5l-timer');
    timer=M('p','—:—','e5l-elapsed');rest=M('output','—:—');rest.setAttribute('aria-label','Оставшееся время отдыха');
    restLabel.append(M('span','ОТДЫХ','e5l-kicker'),rest);
-   const startLabel=B('Таймер отдыха',()=>startRest(Number(settings().rest)||90));
+   startLabel=B('Таймер отдыха',()=>startRest(exerciseRest(get(),pos,restDuration()/1000)));
    const stopLabel=B('Пропустить',()=>{const s=get();if(s?.restUntil&&!stateAction(s,'пропуск отдыха',a=>{a.restUntil=0;}))showError('Не удалось остановить таймер.');});
    clocks.append(restLabel,row(startLabel,stopLabel));
    const meter=M('section',undefined,'e5l-card');
@@ -350,7 +506,16 @@
     if(!stateAction(s,'цель подходов',a=>{a.eliteLive={...liveData(a),goals:{...liveData(a).goals,[pos]:n}};}))showError('Не удалось сохранить цель.');
    });
    prevBtn=B('‹ Предыдущее',()=>changeIndex(pos-1));nextBtn=B('Следующее ›',()=>changeIndex(pos+1));
-   meter.append(moveName,moveCaption,workStatus,prevCaption,goal.w,row(prevBtn,nextBtn));
+   const restAdjust=M('details',undefined,'e10l-adjust');restAdjust.append(M('summary','Отдых этого упражнения'));
+   restField=makeInput('e10l-rest','Отдых, секунд',null,5,600,'1');
+   restField.node.addEventListener('change',()=>{
+    const raw=restField.node.value===''?null:restField.node.valueAsNumber;
+    if(!putRest(raw)){const s=get();restField.node.value=liveData(s).rests?.[pos]??'';}
+   });
+   restReset=B('Вернуть общий отдых',()=>putRest(null));
+   restHint=M('p','','e5l-caption');
+   restAdjust.append(restField.w,restReset,restHint);
+   meter.append(moveName,moveCaption,workStatus,prevCaption,goal.w,row(prevBtn,nextBtn),restAdjust);
    pickWrap=M('div',undefined,'e5l-card');exercisePick=field('Упражнение из библиотеки LIVE','select');
    const addMove=B('Добавить в LIVE',()=>{
     const s=get(),e=library()[Number(exercisePick.input.value)];
@@ -371,6 +536,19 @@
    pairHelp=M('p','','e5l-caption');
    pairButton=B('Сохранить связь',pairChange);
    pairRef.append(M('p','Запиши два разных упражнения подряд. Таймер начнётся после второго; отметка «Суперсет» сохраняется в обоих подходах.','e5l-caption'),pairPick.l,pairButton,pairHelp);
+   replaceRef=M('details',undefined,'e5l-card');replaceRef.append(M('summary','Замена упражнения'));
+   replacePick=field('Аналог упражнения','select');replaceHint=M('p','','e5l-caption');replaceAction=B('Заменить упражнение',replaceMove);
+   replaceRef.append(replaceHint,replacePick.l,replaceAction);
+   plateRef=M('details',undefined,'e5l-card');plateRef.append(M('summary','Калькулятор штанги'));
+   plateTarget=makeInput('e10l-target','Целевой вес',null,0,5000,'.01');plateBar=makeInput('e10l-bar','Масса грифа',null,0,5000,'.01');
+   plateInventory=field('Диски в наличии, по парам','textarea',{placeholder:'20 × 2; 2,5 × 1',maxLength:500,rows:2});
+   plateOutput=M('div',undefined,'e10l-plates-output');plateOutput.setAttribute('role','status');
+   for(const input of [plateTarget.node,plateBar.node,plateInventory.input])input.addEventListener('input',()=>plateOutput.replaceChildren());
+   plateRef.append(M('p','Указывай вес одного диска и число одинаковых пар. Два диска в паре кладутся по одному с каждой стороны. Массу замков учти в массе грифа.','e5l-caption'),row(plateTarget.w,plateBar.w),plateInventory.l,
+    row(B('Взять цель из подхода',()=>{
+     if(weight.node.value){plateTarget.node.value=weight.node.value;plateOutput.replaceChildren();}
+     else showError('Вес в форме подхода пока не задан.');
+    }),B('Рассчитать диски',updatePlates)),plateOutput);
    const seriesBanner=M('div',undefined,'e6l-series');
    seriesStatus=M('p','');finishSeries=B('Завершить серию',closeSeries);
    seriesBanner.append(seriesStatus,finishSeries);seriesBanner.hidden=true;
@@ -412,7 +590,7 @@
    announce=M('p','','e5l-status');announce.setAttribute('role','status');
    undoBtn=B('Отменить действие',undo);
    dock.append(form,submit,voiceHost,row(pauseBtn,undoBtn,finish));
-   pane.append(timer,clocks,seriesBanner,meter,orderRef,pickWrap,pairRef,history,series);
+   pane.append(timer,clocks,seriesBanner,meter,orderRef,pickWrap,pairRef,replaceRef,plateRef,history,series);
    workView.append(pane,announce,dock);finishView=M('div',undefined,'e5l-complete');finishView.hidden=true;
    shell.append(header,workView,finishView);dialog.append(shell);document.body.append(dialog);
    dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -429,7 +607,7 @@
   let refs;
   const when=ms=>finite(ms,1,8.64e15)?new Date(ms).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
   function setText(a,i){
-   return [(i+1)+'. '+a.kind,shownWeight(a.weight)+' × '+a.reps,a.rpe==null?'':'RPE '+a.rpe,a.rir==null?'':'RIR '+a.rir,when(a.recordedAt),a.note].filter(Boolean).join(' · ');
+   return [(i+1)+'. '+a.kind,shownWeight(a.weight)+' × '+a.reps,a.rpe==null?'':'RPE '+a.rpe,a.rir==null?'':'RIR '+a.rir,when(a.recordedAt),validRest(a.restSeconds)?'отдых '+a.restSeconds+' с':'',a.note].filter(Boolean).join(' · ');
   }
   function showFinish(done){
    workView.hidden=true;finishView.hidden=false;
@@ -453,40 +631,56 @@
    if(!isOpen||!refs)return;
    if(lastDone){if(finishView.hidden)showFinish(lastDone);return;}
    const s=get();
-   if(!s){submit.disabled=true;pauseBtn.disabled=true;undoBtn.disabled=true;refs.meter.hidden=true;refs.history.hidden=true;refs.series.hidden=true;refs.seriesBanner.hidden=true;orderRef.hidden=true;pairRef.hidden=true;pickWrap.hidden=true;showError('Нет активной тренировки. Запусти её на вкладке «Зал».');return;}
+   if(!s){submit.disabled=true;pauseBtn.disabled=true;undoBtn.disabled=true;refs.meter.hidden=true;refs.history.hidden=true;refs.series.hidden=true;refs.seriesBanner.hidden=true;orderRef.hidden=true;pairRef.hidden=true;replaceRef.hidden=true;pickWrap.hidden=true;showError('Нет активной тренировки. Запусти её на вкладке «Зал».');return;}
    if(focusId!==s.id){focusId=s.id;pos=activePos(s,s.eliteLive?.index);lastForm=null;lastGraph=null;}
    const pending=pendingFor(s);
    pos=activePos(s,pending?.to??pos);
    const e=s.exercises[pos];
-   refs.meter.hidden=!e;refs.history.hidden=!e;refs.series.hidden=!e;pickWrap.hidden=!!pending;orderRef.hidden=!e;pairRef.hidden=!e||s.exercises.length<2;
+   const replaced=skipped(s,pos);
+   refs.meter.hidden=!e;refs.history.hidden=!e;refs.series.hidden=!e;pickWrap.hidden=!!pending;orderRef.hidden=!e;pairRef.hidden=!e||replaced||s.exercises.length<2;replaceRef.hidden=!e||replaced;
    refs.seriesBanner.hidden=!pending;finishSeries.disabled=!pending;
    if(pending)
     seriesStatus.textContent=pending.kind==='pair'?'Суперсет: '+s.exercises[pending.from].name+' ✓ → '+s.exercises[pending.to].name
       :'Дроп-сет: следующий вес меньше '+shownWeight(s.exercises[pending.from].sets.at(-1).weight)+'.';
    undoBtn.disabled=!hasUndo(s);
    if(!undoBtn.disabled)undoBtn.setAttribute('aria-label','Отменить действие: '+s.eliteLive.undo.label);else undoBtn.removeAttribute('aria-label');
-   const lib=library(), sig=lib.map(x=>[x.name,x.muscle]).join('\u0000');
+   const lib=library(), sig=JSON.stringify(lib.map(x=>[x.name,x.muscle,x.equipment]));
    if(sig!==sortSelectFingerprint||!exercisePick.input.options.length){
     sortSelectFingerprint=sig;exercisePick.input.replaceChildren(new Option('Выбрать упражнение',''),...lib.map((x,i)=>new Option(x.name+(x.muscle?' · '+x.muscle:''),i)));
    }
-   submit.disabled=!e||!!s.pausedAt||e.sets.length>=maxSets;
+   submit.disabled=!e||replaced||!!s.pausedAt||e.sets.length>=maxSets;
    pauseBtn.disabled=false;pauseBtn.textContent=s.pausedAt?'Продолжить LIVE':'Пауза LIVE';
-   [...dock.querySelectorAll('input,select')].forEach(n=>{if(n.closest('form#e5l-set-form'))n.disabled=!e||!!s.pausedAt;});
+   [...dock.querySelectorAll('input,select')].forEach(n=>{if(n.closest('form#e5l-set-form'))n.disabled=!e||replaced||!!s.pausedAt;});
+   if(plateUnit!==unit()){
+    const switching=!!plateUnit;plateUnit=unit();
+    for(const [input,text] of [[plateTarget,'Целевой вес'],[plateBar,'Масса грифа']]){
+     input.w.firstChild.nodeValue=text+', '+plateUnit;input.node.max=plateUnit==='фн'?11023.2:5000;
+     if(switching)input.node.value='';
+    }
+    if(switching){plateInventory.input.value='';plateOutput.replaceChildren();}
+   }
    if(!e){
     fastRow.querySelectorAll('button').forEach(b=>b.disabled=true);
     lastForm=null;updateClock();return;
    }
    const planned=target(s,pos,db().days),work=workCount(e);
    moveName.textContent=e.name;
-   moveCaption.textContent=(pos+1)+' / '+s.exercises.length+' · '+e.muscle+' · '+work+' / '+planned+' рабочих'+(work>=planned?' · цель выполнена':'');
+   moveCaption.textContent=(pos+1)+' / '+s.exercises.length+' · '+e.muscle+' · '+work+' / '+planned+' рабочих'+(replaced?' · заменено, подходы сохранены':work>=planned?' · цель выполнена':'');
    goal.node.value=String(planned);workStatus.max=planned;workStatus.value=Math.min(work,planned);
+   goal.node.disabled=replaced;
+   const rest=liveData(s).rests?.[pos], configured=exerciseRest(s,pos,restDuration()/1000);
+   const restTag=JSON.stringify([s.id,pos,rest]);
+   if(restFingerprint!==restTag){restFingerprint=restTag;restField.node.value=validRest(rest)?String(rest):'';}
+   restField.node.placeholder=String(configured);restField.node.disabled=replaced;restReset.disabled=replaced||!validRest(rest);
+   restHint.textContent=(validRest(rest)?'На упражнение: ':'Общее время: ')+configured+' сек. У суперсета отдых берётся у второго упражнения.';
+   startLabel.title='Запустить отдых на '+configured+' сек.';
    prevBtn.disabled=!!pending||pos===0;nextBtn.disabled=!!pending||pos>=s.exercises.length-1;
    pairButton.disabled=!!pending;
-   const orderTag=JSON.stringify([s.id,s.exercises.map(x=>[x.name,x.muscle,x.sets.length]),liveData(s).pairs,pos,!!pending]);
+   const orderTag=JSON.stringify([s.id,s.exercises.map(x=>[x.name,x.muscle,x.sets.length]),liveData(s).pairs,liveData(s).skipped,pos,!!pending]);
    if(orderFingerprint!==orderTag){
     orderFingerprint=orderTag;
     orderList.replaceChildren(...s.exercises.map((x,i)=>{
-     const li=M('li'),select=B((i+1)+'. '+x.name,()=>changeIndex(i));
+     const li=M('li'),select=B((i+1)+'. '+x.name+(skipped(s,i)?' · заменено':''),()=>changeIndex(i));
      select.classList.add('e6l-select-move');select.setAttribute('aria-current',i===pos?'true':'false');select.disabled=!!pending;
      select.dataset.moveIndex=String(i);
      const up=B('↑',()=>reorder(i,i-1)),down=B('↓',()=>reorder(i,i+1));
@@ -496,13 +690,24 @@
     }));
    }
    const partner=paired(s,pos);
-   const pairTag=JSON.stringify([s.id,pos,partner,s.exercises.map(x=>x.name)]);
+   const pairTag=JSON.stringify([s.id,pos,partner,liveData(s).skipped,s.exercises.map(x=>x.name)]);
    if(pairFingerprint!==pairTag){
     pairFingerprint=pairTag;
-    pairPick.input.replaceChildren(new Option('Без пары',''),...s.exercises.flatMap((x,i)=>i===pos?[]:[new Option((i+1)+'. '+x.name,i)]));
+    pairPick.input.replaceChildren(new Option('Без пары',''),...s.exercises.flatMap((x,i)=>i===pos||skipped(s,i)?[]:[new Option((i+1)+'. '+x.name,i)]));
     pairPick.input.value=partner===null?'':String(partner);
    }
    pairHelp.textContent=partner===null?'Пара ещё не выбрана.':'В паре: '+s.exercises[partner].name+'. Для первого подхода выбери тип «Суперсет».';
+   const replaceTag=JSON.stringify([s.id,pos,sig,s.exercises.map(x=>[x.name,x.muscle])]);
+   if(replaceFingerprint!==replaceTag){
+    replaceFingerprint=replaceTag;
+    replacePick.input.replaceChildren(new Option('Выбрать аналог',''),...lib.flatMap((x,i)=>key(x.muscle)!==key(e.muscle)||s.exercises.some(y=>same(y,x))?[]:
+       [new Option(x.name+(x.equipment?' · '+x.equipment:''),i)]));
+   }
+   replaceAction.disabled=!!pending||partner!==null||work>=planned||replacePick.input.options.length<=1;
+   replaceHint.textContent=pending?'Сначала заверши открытую серию.':partner!==null?'Сначала сними связь суперсета.':work>=planned?'Цель уже выполнена; новое упражнение можно добавить отдельно.':
+    replacePick.input.options.length<=1?'Другого упражнения из этой группы в библиотеке нет.':
+    e.sets.length?'Записанные подходы останутся у исходного упражнения; '+(planned-work)+' оставшихся рабочих подх. перейдут на замену.':
+    'Замена возможна внутри той же мышечной группы. Группа не гарантирует одинаковую технику или нагрузку.';
    const formStamp=[s.id,pos,unit(),e.sets.length,e.sets.at(-1)?.weight,e.sets.at(-1)?.reps,pending?.kind,pending?.at,partner,liveData(s).orderRev].join('|');
    if(lastForm!==formStamp){
     lastForm=formStamp;const points=entries(db().days,e,s.date),old=previous(e,points);
@@ -517,9 +722,9 @@
     if(lastGraph!==tag){lastGraph=tag;graph.replaceChildren(chart(points));}
     setsList.replaceChildren(...(e.sets.length?e.sets.map((a,i)=>M('p',setText(a,i))): [M('p','Пока нет записей.','muted')]));
    }
-   kind.input.disabled=!!pending||!!s.pausedAt;
-   refs.updateDrop();if(s.pausedAt)dropToggle.input.disabled=true;
-   fastRow.querySelectorAll('button').forEach(b=>b.disabled=!!s.pausedAt);
+   kind.input.disabled=!!pending||replaced||!!s.pausedAt;
+   refs.updateDrop();if(s.pausedAt||replaced)dropToggle.input.disabled=true;
+   fastRow.querySelectorAll('button').forEach(b=>b.disabled=!!s.pausedAt||replaced);
    updateClock();
   }
   function close(){
@@ -555,5 +760,5 @@
   function refresh(page){if(page==='gym'||!page)openButton.textContent=get()?'Продолжить в LIVE':'Начать LIVE';if(isOpen)draw();}
   return {open,close,refresh,saveSet,startRest,selection,voiceHost};
  }
- return {init,valid,entries,previous,summary,target,nextIndex,workCount,paired,group,move,addLiveSet,hasUndo,undoAction,pendingFor};
+ return {init,valid,entries,previous,summary,target,nextIndex,workCount,paired,group,move,addLiveSet,hasUndo,undoAction,pendingFor,plates,parsePlates,exerciseRest,setExerciseRest,substitute};
 });

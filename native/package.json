@@ -1,0 +1,19 @@
+{
+  "name": "fitai-native-scaffold",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unbuilt iOS shell scaffold for the existing FitAI PWA",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "stage": "node scripts/stage-web.mjs",
+    "test": "node --test scripts/stage-web.test.mjs",
+    "ios:add": "npm run stage && cap add ios",
+    "ios:sync": "npm run stage && cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.0.2",
+    "@capacitor/ios": "8.0.2"
+  },
+  "devDependencies": {"@capacitor/cli": "8.0.2"}
+}

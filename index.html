@@ -6,15 +6,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="fitai-build" content="9.0.0">
+<meta name="fitai-build" content="10.0.0">
 <meta name="theme-color" content="#111114">
-<title>FitAI PRO 9.0 CONNECT</title>
-<link rel="manifest" href="./manifest.webmanifest?v=9.0.0">
+<title>FitAI PRO 10.0 ATHLETE</title>
+<link rel="manifest" href="./manifest.webmanifest?v=10.0.0">
 <link rel="apple-touch-icon" href="./fitai-icon-192.png">
-<link rel="stylesheet" href="./ultra.css?v=9.0.0">
-<link rel="stylesheet" href="./elite.css?v=9.0.0">
-<link rel="stylesheet" href="./ultimate.css?v=9.0.0">
-<link rel="stylesheet" href="./perfection-search.css?v=9.0.0">
+<link rel="stylesheet" href="./ultra.css?v=10.0.0">
+<link rel="stylesheet" href="./elite.css?v=10.0.0">
+<link rel="stylesheet" href="./ultimate.css?v=10.0.0">
+<link rel="stylesheet" href="./perfection-search.css?v=10.0.0">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
@@ -442,7 +442,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 <button data-page="profile" onclick="show('profile')"><span>⚙</span>Профиль</button>
 </nav>
 
-<script src="./perfection-storage.js?v=9.0.0"></script>
+<script src="./perfection-storage.js?v=10.0.0"></script>
 <script>
 const $=id=>document.getElementById(id);
 const localDate=()=>{
@@ -888,15 +888,16 @@ function renderPlan(day,type){
 $(type+'Plan').innerHTML=(day[type+'Plan']||[]).map((entry,i)=>{
 const detail=type==='food' ?
   esc(entry.meal)+' · '+entry.grams+' г · '+round(entry.k)+' ккал' :
-  esc(entry.muscle)+' · '+entry.sets+' × '+entry.reps+' · '+entry.weight+' кг';
+  esc(entry.muscle)+' · '+entry.sets+' × '+entry.reps+' · '+(entry.cyclePlan?.weightUnspecified?'вес не задан':entry.weight+' кг');
 return `<div class="item"><div><b>${esc(entry.name)}</b><small>${detail}</small></div>
-<div class="plan-actions"><button onclick="completePlan('${type}',${i})">В дневник</button>
+<div class="plan-actions">${entry.cyclePlan?.weightUnspecified?'':'<button onclick="completePlan(\''+type+'\','+i+')">В дневник</button>'}
 <button class="del" aria-label="Удалить из плана" onclick="remove('${type}Plan',${i})">×</button></div></div>`;
 }).join('')||'<p class="muted">На эту дату планов пока нет</p>';
 }
 
 function completePlan(type,index){
 const day=current();
+if(day[type+'Plan']?.[index]?.cyclePlan?.weightUnspecified)return;
 const [entry]=day[type+'Plan'].splice(index,1);
 if(entry){
 day[type].push(entry);
@@ -1547,7 +1548,7 @@ for(const p of predictions.filter(p=>p.score>=.07)){
 function getPhotoWorker(){
 clearTimeout(workerIdle);
 if(photoWorker) return photoWorker;
-const worker=new Worker('./food-photo.js?v=9.0.0',{type:'module'});
+const worker=new Worker('./food-photo.js?v=10.0.0',{type:'module'});
 worker.onmessage=({data})=>{
 if(data.job!==photoJob||photoWorker!==worker) return;
 if(data.status==='loading'){
@@ -2581,10 +2582,10 @@ $('workoutQuickFill').addEventListener('click',()=>{
 
 window.addEventListener('DOMContentLoaded',()=>{if(!window.FitUltra?.booted)render();},{once:true});
 </script>
-<script src="./intelligence.js?v=9.0.0"></script>
-<script src="./intelligence-ui.js?v=9.0.0"></script>
-<script src="./elite-interface.js?v=9.0.0"></script>
-<script src="./perfection-search.js?v=9.0.0"></script>
-<script src="./ultra.js?v=9.0.0"></script>
+<script src="./intelligence.js?v=10.0.0"></script>
+<script src="./intelligence-ui.js?v=10.0.0"></script>
+<script src="./elite-interface.js?v=10.0.0"></script>
+<script src="./perfection-search.js?v=10.0.0"></script>
+<script src="./ultra.js?v=10.0.0"></script>
 </body>
 </html>

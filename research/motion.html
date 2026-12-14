@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob:; style-src 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FitAI Motion — локальная лаборатория</title>
+<style>body{font:1rem system-ui;max-width:620px;margin:2rem auto;padding:0 16px}button,input{font:inherit;margin:8px}canvas{display:block;width:100%;height:auto}p{line-height:1.55}</style>
+<h1>AI MOTION · эксперимент</h1>
+<p>Один выбранный кадр. Модель измеряет координаты видимых ориентиров, но не оценивает безопасность, технику или качество упражнения. Изображение не сохраняется и не отправляется. Для запуска нужны локальные ресурсы из файла MOTION.md.</p>
+<label>Выбрать фото <input id="frame" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<button id="go" type="button">Найти ориентиры на устройстве</button>
+<output id="out" role="status"></output><canvas id="canvas" hidden></canvas>
+<script type="module">
+const input=document.querySelector('#frame'),button=document.querySelector('#go'),out=document.querySelector('#out'),canvas=document.querySelector('#canvas');
+const joins=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+button.onclick=async()=>{
+ const file=input.files[0];if(!file||file.size>10*1024*1024){out.textContent='Выбери фото до 10 МБ.';return;}
+ button.disabled=true;out.textContent='Загружаю модель и проверяю кадр…';canvas.hidden=true;
+ const url=URL.createObjectURL(file);let model;
+ try{
+  const {FilesetResolver,PoseLandmarker}=await import('./vision_bundle.mjs');
+  const files=await FilesetResolver.forVisionTasks('./wasm');
+  model=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./model.task',delegate:'CPU'},runningMode:'IMAGE',numPoses:1});
+  const im=new Image();im.src=url;await im.decode();
+  const scale=Math.min(1,768/Math.max(im.naturalWidth,im.naturalHeight));
+  canvas.width=Math.max(1,Math.round(im.naturalWidth*scale));canvas.height=Math.max(1,Math.round(im.naturalHeight*scale));
+  const pen=canvas.getContext('2d');pen.drawImage(im,0,0,canvas.width,canvas.height);
+  const started=performance.now(),p=model.detect(canvas),points=p.landmarks[0]||[],ms=Math.round(performance.now()-started);
+  const valid=i=>points[i]?.visibility>=.6&&points[i].x>=0&&points[i].x<=1&&points[i].y>=0&&points[i].y<=1;
+  const xy=i=>[points[i].x*canvas.width,points[i].y*canvas.height];
+  pen.strokeStyle='#89f9bc';pen.fillStyle='#ffdc59';pen.lineWidth=3;
+  for(const [a,b] of joins)if(valid(a)&&valid(b)){pen.beginPath();pen.moveTo(...xy(a));pen.lineTo(...xy(b));pen.stroke();}
+  for(let i=0;i<points.length;i++)if(valid(i)){pen.beginPath();pen.arc(...xy(i),3,0,Math.PI*2);pen.fill();}
+  const n=points.filter((_,i)=>valid(i)).length;
+  out.textContent=n?'Видимых ориентиров: '+n+'/'+points.length+' · '+ms+' мс вычисления.':'Не удалось уверенно выделить видимые ориентиры.';
+  canvas.hidden=!n;
+ }catch(e){out.textContent='Не удалось обработать кадр: '+String(e.message).slice(0,200);}
+ finally{model?.close();URL.revokeObjectURL(url);input.value='';button.disabled=false;}
+};
+</script></html>

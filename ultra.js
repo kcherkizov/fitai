@@ -1,7 +1,7 @@
-/* FitAI PRO 9.0 CONNECT — additive local features; legacy fitai_v1 remains canonical. */
+/* FitAI PRO 10.0 ATHLETE — additive local features; legacy fitai_v1 remains canonical. */
 (()=>{'use strict';
 const q=id=>document.getElementById(id);
-const ver='9.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const ver='10.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fmt=x=>num.format(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const vals=(a)=>Array.isArray(a)?a:[];
@@ -458,7 +458,7 @@ function initHome(){
  const host=q('ultra-home');U.toast=M('div','','u-toast');U.toast.hidden=true;U.toast.setAttribute('role','status');document.body.append(U.toast);
  U.greeting=M('div',undefined,'u-hero');
  U.heroName=M('h2','FitAI PRO');U.heroDate=M('p','','muted');U.heroName.className='u-title';
- U.greeting.append(M('div','FITAI / 9.0 CONNECT','u-kicker'),U.heroName,U.heroDate);
+ U.greeting.append(M('div','FITAI / 10.0 ATHLETE','u-kicker'),U.heroName,U.heroDate);
  U.dashboard=M('div',undefined,'u-kpis');
  const go=(page,target)=>{show(page);q(target)?.scrollIntoView?.({block:'start'});};
  U.greeting.append(row(B('Фото еды',()=>{show('food');q('foodPhoto')?.click()}),B('Штрихкод',()=>go('food','barcode')),B('Тренировка',()=>{if(state().active)show('gym');else begin()})));
@@ -798,7 +798,7 @@ function settingsCard(root){
  const privacy=details(c,'Данные и версия');
  privacy.b.append(M('p','Для копии дневника, программ и настроек используй JSON. Архив фото скачивается отдельно в разделе «Резервная копия ELITE».','muted'),
   row(B('Питание CSV',()=>exportKind('food')),B('Тренировки CSV',()=>exportKind('gym')),B('Замеры CSV',()=>exportKind('measures'))),
-  M('p','9.0 CONNECT · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
+  M('p','10.0 ATHLETE · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
   B('Полностью сбросить данные',async()=>{
    if(prompt('Это удалит дневники, локальные фото и настройки. Сначала скачай копии. Для подтверждения введи УДАЛИТЬ:')!=='УДАЛИТЬ')return;
    try{if('indexedDB'in window)await pictureTask('readwrite',s=>s.clear());for(const k of ['fitai_v1','fitai_v1_pre_restore','fitai_v1_pre_migration','fitai_backup_meta'])localStorage.removeItem(k);location.reload()}
@@ -890,7 +890,7 @@ elite.push(window.FitEliteInterface?.init(eliteCtx));
 const loadedElite=new Map();
 function openElite(key,file,build){
  if(loadedElite.has(key))return loadedElite.get(key);
- const css=['elite-live','elite-nutrition','elite-report','ultimate-coach','ultimate-passport','ultimate-recovery','ultimate-food','neural-ocr','connect-data'].includes(file)
+ const css=['elite-live','elite-nutrition','elite-report','ultimate-coach','ultimate-passport','ultimate-recovery','ultimate-food','neural-ocr','connect-data','athlete-cycles'].includes(file)
   ? new Promise(ok=>{const link=M('link');link.rel='stylesheet';link.href='./'+file+'.css?v='+ver;link.onload=ok;link.onerror=()=>{link.remove();ok();};document.head.append(link);})
   : Promise.resolve();
  const js=new Promise((ok,fail)=>{
@@ -913,6 +913,8 @@ const loadRecovery=()=>openElite('ultimate-recovery','ultimate-recovery',()=>win
 const loadFoodPro=()=>openElite('ultimate-food','ultimate-food',()=>{const f=window.initUltimateFood(eliteCtx);window.fitUltimateFood=f;return f;});
 const loadOCR=()=>openElite('neural-ocr','neural-ocr',()=>window.initNeuralOCR(eliteCtx));
 const loadFacts=()=>openElite('neural-facts','neural-facts',()=>window.initNeuralFacts(eliteCtx));
+const loadCycles=()=>openElite('athlete-cycles','athlete-cycles',()=>window.initAthleteCycles(eliteCtx));
+const loadAnalytics=()=>openElite('athlete-analytics','athlete-analytics',()=>window.initAthleteAnalytics(eliteCtx));
 const loadDataCenter=()=>openElite('connect-data','connect-data',()=>window.initConnectData(eliteCtx));
 const loadBackup=()=>openElite('backup','elite-backup',()=>{const b=window.FitEliteBackup.init(eliteCtx);window.fitUltimateBackup=b;return b;});
 const loadVoice=()=>openElite('voice','elite-voice',async()=>{
@@ -927,9 +929,9 @@ function loadOnVisit(page){
  const old=previousPage;previousPage=page;
  if(old===page)return;
  const tasks={
-  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice(),loadCoach(),loadFacts()])],
+  gym:['ultra-gym',()=>Promise.all([loadLive(),loadVoice(),loadCoach(),loadFacts(),loadCycles()])],
   food:['ultra-food',()=>Promise.all([openElite('nutrition','elite-nutrition',()=>window.initEliteNutrition(eliteCtx)),loadVoice(),loadFoodPro().then(loadOCR)])],
-  progress:['ultra-progress',()=>Promise.all([openElite('report','elite-report',()=>window.initEliteReport(eliteCtx)),loadCoach(),loadPassport(),loadRecovery()])],
+  progress:['ultra-progress',()=>Promise.all([openElite('report','elite-report',()=>window.initEliteReport(eliteCtx)),loadCoach(),loadPassport(),loadRecovery(),loadAnalytics()])],
   profile:['ultra-profile',()=>Promise.all([loadBackup(),loadDataCenter()])]
  };
  if(!tasks[page]||panelStatus.get(page)==='ready'||panelStatus.get(page)==='loading')return;

@@ -69,3 +69,12 @@ html.e5l-open{overflow:hidden;overscroll-behavior:none}
 .e5l-extra input[type=checkbox]{width:auto;margin:0;min-height:auto;accent-color:var(--u-accent)}
 .e5l-extra label:has(input[type=checkbox]){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px}
 @media(max-width:365px){.e5l-dock>.u-row>button{flex-basis:82px;padding-inline:5px}}
+
+/* ATHLETE adjustments, local plate arithmetic and substitution. */
+.e10l-adjust{margin-top:8px;border-top:1px solid var(--e5-line);padding-top:7px}
+.e10l-adjust summary{cursor:pointer}
+.e10l-adjust input{max-width:7rem}
+.e10l-adjust button{margin-top:4px}
+.e10l-plates-output:not(:empty){border-radius:11px;padding:8px;margin-top:8px;background:var(--u-inner);overflow-wrap:anywhere}
+.e10l-plates-output button{min-width:0;max-width:100%;margin-top:4px}
+.e5l-modal textarea{min-width:0;width:100%;max-width:100%;resize:vertical;font-size:16px}

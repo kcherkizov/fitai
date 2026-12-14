@@ -1,0 +1,7 @@
+.athlete-cycle .a10c-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin:9px 0}
+.athlete-cycle .a10c-days .u-field{min-width:0;margin:0}
+.athlete-cycle .a10c-week,.athlete-cycle .a10c-session{border:1px solid var(--u-line);border-radius:11px;padding:8px;margin:7px 0}
+.athlete-cycle .a10c-week{background:var(--u-inner)}
+.athlete-cycle .a10c-session summary,.athlete-cycle .a10c-week summary{min-height:37px;display:list-item;cursor:pointer;overflow-wrap:anywhere}
+.athlete-cycle .a10c-session ul{font-size:.875rem;overflow-wrap:anywhere}
+.athlete-cycle .a10c-preview>button{width:100%;margin-top:7px}
