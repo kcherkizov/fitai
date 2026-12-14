@@ -1,6 +1,6 @@
-const VERSION='4.0.0', CACHE='fitai-ultra-'+VERSION;
+const VERSION='5.0.0', CACHE='fitai-ultra-'+VERSION;
 const root=new URL(self.registration.scope);
-const assets=['./','./ultra.css?v='+VERSION,'./ultra.js?v='+VERSION,'./intelligence.js?v='+VERSION,'./intelligence-ui.js?v='+VERSION,'./photo-geometry.js?v=2','./food-photo.js?v='+VERSION,'./zxing-browser.min.js','./manifest.webmanifest','./fitai-icon-192.png','./fitai-icon-512.png'].map(x=>new URL(x,root).href);
+const assets=['./','./ultra.css?v='+VERSION,'./elite.css?v='+VERSION,'./elite-live.css?v='+VERSION,'./elite-nutrition.css?v='+VERSION,'./elite-report.css?v='+VERSION,'./elite-interface.js?v='+VERSION,'./elite-backup.js?v='+VERSION,'./elite-voice.js?v='+VERSION,'./elite-live.js?v='+VERSION,'./elite-nutrition.js?v='+VERSION,'./elite-report.js?v='+VERSION,'./ultra.js?v='+VERSION,'./intelligence.js?v='+VERSION,'./intelligence-ui.js?v='+VERSION,'./photo-geometry.js?v=2','./food-photo.js?v='+VERSION,'./zxing-browser.min.js','./manifest.webmanifest','./fitai-icon-192.png','./fitai-icon-512.png'].map(x=>new URL(x,root).href);
 const approved=new Set(assets);
 const htmlVersion=res=>res.headers.get('Content-Type')?.includes('text/html')&&res.clone().text().then(text=>text.includes('<meta name="fitai-build" content="'+VERSION+'">'));
 self.addEventListener('install',e=>e.waitUntil((async()=>{

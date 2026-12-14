@@ -1,0 +1,58 @@
+/* ELITE design system shares ULTRA's four accessible themes. */
+:root{--u-bg:#0d1416;--u-card:#162022;--u-inner:#1c292a;--u-line:#3b4e4e;--u-fg:#f0f9f7;--u-muted:#acbfbd;--u-accent:#a7f3cf;--u-on:#12291f;--u-edge:#627778;--e5-glow:#2b5b4b;--e5-pop:#ace9d6}
+:root[data-ultra-theme=light]{--u-bg:#edf5f2;--u-card:#fff;--u-inner:#f0f5f2;--u-fg:#112e26;--u-line:#c6d8d1;--u-muted:#3f5b52;--u-accent:#136447;--u-on:#fff;--u-edge:#758f85;--e5-glow:#c4e7d8;--e5-pop:#14654c}
+:root[data-ultra-theme=oled]{--u-bg:#000;--u-card:#0c1415;--u-inner:#121c1d;--u-line:#364242;--e5-glow:#173932}
+body{max-width:980px;margin-inline:auto;min-width:0}
+header,nav{box-shadow:0 12px 36px #0001}
+header .wordmark{font-weight:860;letter-spacing:-.07em}
+header .brand-pro{letter-spacing:.1em;background:var(--u-accent);color:var(--u-on)}
+header .brand-mark{background:var(--e5-glow);border:1px solid var(--u-edge);box-shadow:none;padding:0;display:grid;place-items:center}
+header .brand-mark svg{width:26px;height:26px;stroke:var(--e5-pop);fill:none}
+nav button svg{max-width:23px}
+nav button:focus-visible{outline-offset:-3px}
+.u-hero{position:relative;padding:17px 16px 10px;margin-bottom:12px;border:1px solid var(--u-line);border-radius:24px;
+ background:radial-gradient(ellipse at 87% 2%,var(--e5-glow),transparent 66%),var(--u-card)}
+.u-hero .u-row{align-items:stretch}
+.u-kicker,.e5-eyebrow{font-size:.67rem;letter-spacing:.16em;font-weight:800;color:var(--u-accent)}
+.u-title{font-size:clamp(28px,7vw,50px)}
+.e5-dashboard-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 8px;justify-content:space-between}
+.e5-dashboard-head details{flex:1;min-width:min(100%,190px);margin:0!important;padding:5px 12px!important}
+.e5-dashboard-head details[open]{flex-basis:100%}
+.e5-stack,.e5-rest{min-width:0}
+.e5-card h3,.u-card h3{letter-spacing:-.035em}
+.e5-reorder{flex-wrap:nowrap;align-items:center}
+.e5-reorder>.u-field{flex:1;word-break:normal}
+.e5-reorder>button{flex:0 0 44px}
+.e5-plot{background:var(--u-inner);border-radius:14px;margin:6px 0}
+.e5-plot svg{width:100%;height:auto;display:block;max-height:185px}
+.e5-chart-grid{stroke:var(--u-line);stroke-width:1}
+.e5-chart-line{stroke:var(--u-accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.e5-point{fill:var(--u-accent)}.e5-point-current{stroke:var(--u-fg);stroke-width:2}
+.e5-chart-hit{fill:transparent;cursor:pointer}
+.e5-plot-caption{font-weight:760;font-variant-numeric:tabular-nums;margin:7px 0}
+.e5-plot-output,.e5-points{display:block;color:var(--u-muted);font-size:.84rem;font-variant-numeric:tabular-nums}
+.e5-plot-output{min-height:1.6em}
+.e5-points{max-height:12rem;overflow:auto}
+.e5-card input[type=range],.e5-body-trend input[type=range]{accent-color:var(--u-accent);padding:0;min-height:32px!important}
+.e5-body360{border-top:2px solid var(--u-accent)!important;scroll-margin-top:90px}
+.e5-body360 .i4-body{width:min(100%,320px);background:var(--u-inner);border-radius:16px;padding:12px}
+.e5-body360 .u-photos:has(figure:only-child){grid-template-columns:1fr}
+.e5-body360 .u-photos img{aspect-ratio:3/4;object-fit:contain;background:var(--u-inner)}
+.e5-body360 .u-details,.e5-voice-preview{scroll-margin-top:90px}
+.e5-voice-preview:not(:empty){border:1px solid var(--u-line);padding:12px;border-radius:12px;background:var(--u-inner)}
+.e5-voice-preview p{margin:0 0 12px}
+button:disabled{opacity:.52}
+@media(min-width:780px){
+ .e5-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-items:start}
+ .e5-stack [data-dashboard=readiness],.e5-stack [data-dashboard=rest],.e5-stack [data-dashboard=targets]{grid-column:1/-1}
+ .e5-stack [data-dashboard=targets]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .e5-stack .card{margin-top:5px}
+}
+@media(max-width:370px){.e5-dashboard-head{gap:4px}.e5-dashboard-head details{margin-bottom:3px!important}}
+@media(prefers-reduced-motion:no-preference){
+ .e5-chart-line,.e5-point{animation:e5-fade-in .25s ease both}
+ .u-hero{animation:e5-slide-in .28s ease both}
+ .e5-stack .card,.e5-body360{transition:border-color .16s ease}
+ @keyframes e5-fade-in{from{opacity:.05}to{opacity:1}}
+ @keyframes e5-slide-in{from{opacity:.72;transform:translateY(4px)}to{opacity:1;transform:none}}
+}

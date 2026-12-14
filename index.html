@@ -6,12 +6,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="fitai-build" content="4.0.0">
+<meta name="fitai-build" content="5.0.0">
 <meta name="theme-color" content="#111114">
-<title>FitAI PRO 4.0 INTELLIGENCE</title>
+<title>FitAI PRO 5.0 ELITE</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./fitai-icon-192.png">
-<link rel="stylesheet" href="./ultra.css?v=4.0.0">
+<link rel="stylesheet" href="./ultra.css?v=5.0.0">
+<link rel="stylesheet" href="./elite.css?v=5.0.0">
+<link rel="stylesheet" href="./elite-live.css?v=5.0.0">
+<link rel="stylesheet" href="./elite-nutrition.css?v=5.0.0">
+<link rel="stylesheet" href="./elite-report.css?v=5.0.0">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101210;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 16px 110px;padding-top:max(20px,env(safe-area-inset-top))}
@@ -157,7 +161,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 </head>
 <body>
 <header>
-<h1 class="wordmark"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>FitAI<span class="brand-pro">PRO</span></h1>
+<h1 class="wordmark"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h5l3-7 3 10 3-6h4"/></svg></span>FitAI<span class="brand-pro">PRO</span></h1>
 <input type="date" id="day" aria-label="Дата дневника">
 </header>
 
@@ -431,7 +435,7 @@ nav button.active span{filter:grayscale(1) brightness(.42)}
 </section>
 
 <nav>
-<button data-page="home" class="active" onclick="show('home')"><span>⌂</span>Главная</button>
+<button data-page="home" aria-current="page" class="active" onclick="show('home')"><span>⌂</span>Главная</button>
 <button data-page="food" onclick="show('food')"><span>🍽</span>Питание</button>
 <button data-page="gym" onclick="show('gym')"><span>🏋</span>Зал</button>
 <button data-page="progress" onclick="show('progress')"><span>📊</span>Прогресс</button>
@@ -491,9 +495,12 @@ const round=n=>Math.round(n*10)/10;
 const percent=(a,b)=>Math.max(0,Math.min(100,a/b*100));
 
 function render(){
-const d=readDay(),t=totals(d),p=Object.assign({},db.profile,window.FitUltra?.effectiveGoals(d));
-renderPlan(d,'food');
-renderPlan(d,'gym');
+const d=readDay(),p=Object.assign({},db.profile,window.FitUltra?.effectiveGoals(d));
+const page=document.querySelector('.page.active')?.id;
+if(page==='food')renderPlan(d,'food');
+if(page==='gym')renderPlan(d,'gym');
+if(page==='home'){
+const t=totals(d);
 $('cal').textContent=Math.round(t.k);
 $('goal').textContent='из '+p.k+' ккал';
 const caloriesLeft = Math.round(p.k-t.k);
@@ -512,15 +519,16 @@ $('macros').innerHTML=[
 $('water').textContent=d.water+' / '+p.water+' мл';
 $('waterbar').style.width=percent(d.water,p.water)+'%';
 $('today').textContent='Продуктов: '+d.food.length+' · Упражнений: '+d.gym.length;
+}
 
-$('foodList').innerHTML=d.food.map((x,i)=>`
+if(page==='food')$('foodList').innerHTML=d.food.map((x,i)=>`
 <div class="item"><div><b>${esc(x.name)}</b>
 <small>${esc(x.meal)} · ${x.grams} г · ${round(x.k)} ккал</small>
 <small>Б ${round(x.p)} / Ж ${round(x.f)} / У ${round(x.c)}</small>
 </div><div class="plan-actions"><button type="button" class="secondary" onclick="editDiary('food',${i})">Изменить</button><button class="del" onclick="remove('food',${i})">×</button></div></div>
 `).join('')||'<p class="muted">Пока пусто</p>';
 
-$('gymList').innerHTML=d.gym.map((x,i)=>`
+if(page==='gym')$('gymList').innerHTML=d.gym.map((x,i)=>`
 <div class="item"><div><b>${esc(x.name)}</b>
 <small>${esc(x.muscle)} · ${x.setDetails?.length ? x.setDetails.length+' подходов · '+round(diaryGymVolume([x]))+' кг объёма' : x.sets+' × '+x.reps+' · '+x.weight+' кг'}</small>
 ${x.setDetails?.length ? '<details class="u-extra"><summary>Подходы</summary>'+x.setDetails.map((s,j)=>`<div class="stat"><span>${esc(s.kind)} · ${s.reps} × ${s.weight} кг</span><button type="button" class="secondary" onclick="window.FitUltra?.editSavedSet(${i},${j})">Править</button></div>`).join('')+'</details>' : ''}
@@ -532,16 +540,16 @@ if($('progress').classList.contains('active')) { renderCharts(); renderDiaryWeek
 renderDiaryTools(d, dates);
 renderWorkoutHistory();
 window.FitUltra?.refresh();
-$('weightList').innerHTML=dates.filter(date=>db.days[date].weight!==null).map(date=>`
+if(page==='progress')$('weightList').innerHTML=dates.filter(date=>db.days[date].weight!==null).map(date=>`
 <div class="item"><span>${esc(date)}</span><b>${db.days[date].weight} кг</b></div>
 `).join('')||'<p class="muted">Нет записей</p>';
 
-$('history').innerHTML=dates.filter(date=>{
+if(page==='progress')$('history').innerHTML=dates.filter(date=>{
 const x=db.days[date];
 return x.food.length||x.gym.length||x.water||x.weight!==null||x.foodPlan?.length||x.gymPlan?.length;
 }).map(date=>{
 const x=db.days[date];
-return `<div class="item"><div>${esc(date)}<small>${Math.round(totals(x).k)} ккал · ${x.gym.length} упражнений${x.foodPlan?.length||x.gymPlan?.length ? ` · в плане ${(x.foodPlan?.length||0)+(x.gymPlan?.length||0)}` : ''} </small></div><button class="secondary" onclick="openDay('${date}')">Открыть</button></div>`;
+return `<div class="item"><div>${esc(date)}<small>${Math.round(totals(x).k)} ккал · ${x.gym.length} упражнений${x.foodPlan?.length||x.gymPlan?.length ? ` · в плане ${(x.foodPlan?.length||0)+(x.gymPlan?.length||0)}` : ''} </small></div><button class="secondary" onclick="openDay('${/^\d{4}-\d{2}-\d{2}$/.test(date)?date:localDate()}')">Открыть</button></div>`;
 }).join('')||'<p class="muted">История пока пуста</p>';
 }
 
@@ -1025,6 +1033,8 @@ const productFields={k:'energy-kcal_100g',p:'proteins_100g',f:'fat_100g',c:'carb
 let lookupRequest;
 
 async function lookupBarcode(code){
+if(diaryEdits.food){$('barcodeStatus').textContent='Сначала сохрани или отмени правку продукта.';return;}
+const inputDate=diaryDate();
 if(!barcodePattern.test(code)){
 $('barcodeStatus').textContent='Введи 8, 12, 13 или 14 цифр.';
 return;
@@ -1050,6 +1060,7 @@ return;
 if(!response.ok) throw new Error('HTTP '+response.status);
 const result=await response.json();
 if(lookupRequest!==request) return;
+if(diaryEdits.food||diaryDate()!==inputDate){status.textContent='Дата или режим редактирования изменились. Повтори поиск.';return;}
 if(!result.product){
 status.textContent='Продукт отсутствует в базе. Его можно записать вручную.';
 return;
@@ -1500,7 +1511,7 @@ photoMatches.append(button);
 
 function getPhotoWorker(){
 if(photoWorker) return photoWorker;
-const worker=new Worker('./food-photo.js?v=4.0.0',{type:'module'});
+const worker=new Worker('./food-photo.js?v=5.0.0',{type:'module'});
 worker.onmessage=({data})=>{
 if(data.job!==photoJob||photoWorker!==worker) return;
 if(data.status==='loading'){
@@ -1594,10 +1605,10 @@ for(const button of document.querySelectorAll('[data-photo-input]')){
 button.onclick=()=>$(button.dataset.photoInput).click();
 }
 for(const id of ['foodCamera','foodPhoto']){
-$(id).onchange=e=>{
-const file=e.target.files[0];
-e.target.value='';
-if(file) analyzePhoto(file);
+$(id).onchange=async e=>{
+const input=e.target,file=input.files[0];
+if(!file)return;
+try{await analyzePhoto(file);}finally{input.value='';}
 };
 }
 
@@ -2533,8 +2544,14 @@ $('workoutQuickFill').addEventListener('click',()=>{
 
 render();
 </script>
-<script src="./intelligence.js?v=4.0.0"></script>
-<script src="./intelligence-ui.js?v=4.0.0"></script>
-<script src="./ultra.js?v=4.0.0"></script>
+<script src="./intelligence.js?v=5.0.0"></script>
+<script src="./intelligence-ui.js?v=5.0.0"></script>
+<script src="./elite-interface.js?v=5.0.0"></script>
+<script src="./elite-backup.js?v=5.0.0"></script>
+<script src="./elite-voice.js?v=5.0.0"></script>
+<script src="./elite-live.js?v=5.0.0"></script>
+<script src="./elite-nutrition.js?v=5.0.0"></script>
+<script src="./elite-report.js?v=5.0.0"></script>
+<script src="./ultra.js?v=5.0.0"></script>
 </body>
 </html>

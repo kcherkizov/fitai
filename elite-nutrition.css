@@ -1,0 +1,5 @@
+.el-n-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.65rem}
+.el-n-recipe{padding:.75rem;border:1px solid var(--line,#ffffff28);border-radius:1rem;margin:.35rem 0;min-width:0;overflow-wrap:anywhere}
+.el-n-recipe p{margin:.4rem 0}.el-n-recipe small{display:block;margin:.4rem 0}
+.el-n-shopping{padding-inline-start:1.2rem;margin:.75rem 0;line-height:1.65}
+.elite-nutrition button{min-height:44px}
