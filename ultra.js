@@ -1,7 +1,7 @@
-/* FitAI PRO 10.0 ATHLETE — additive local features; legacy fitai_v1 remains canonical. */
+/* FitAI PRO 10.0.1 ATHLETE — additive local features; legacy fitai_v1 remains canonical. */
 (()=>{'use strict';
 const q=id=>document.getElementById(id);
-const ver='10.0.0', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const ver='10.0.1', DAY=86400000, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fmt=x=>num.format(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const vals=(a)=>Array.isArray(a)?a:[];
@@ -458,7 +458,7 @@ function initHome(){
  const host=q('ultra-home');U.toast=M('div','','u-toast');U.toast.hidden=true;U.toast.setAttribute('role','status');document.body.append(U.toast);
  U.greeting=M('div',undefined,'u-hero');
  U.heroName=M('h2','FitAI PRO');U.heroDate=M('p','','muted');U.heroName.className='u-title';
- U.greeting.append(M('div','FITAI / 10.0 ATHLETE','u-kicker'),U.heroName,U.heroDate);
+ U.greeting.append(M('div','FITAI / 10.0.1 ATHLETE','u-kicker'),U.heroName,U.heroDate);
  U.dashboard=M('div',undefined,'u-kpis');
  const go=(page,target)=>{show(page);q(target)?.scrollIntoView?.({block:'start'});};
  U.greeting.append(row(B('Фото еды',()=>{show('food');q('foodPhoto')?.click()}),B('Штрихкод',()=>go('food','barcode')),B('Тренировка',()=>{if(state().active)show('gym');else begin()})));
@@ -798,7 +798,7 @@ function settingsCard(root){
  const privacy=details(c,'Данные и версия');
  privacy.b.append(M('p','Для копии дневника, программ и настроек используй JSON. Архив фото скачивается отдельно в разделе «Резервная копия ELITE».','muted'),
   row(B('Питание CSV',()=>exportKind('food')),B('Тренировки CSV',()=>exportKind('gym')),B('Замеры CSV',()=>exportKind('measures'))),
-  M('p','10.0 ATHLETE · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
+  M('p','10.0.1 ATHLETE · тренировки по подходам, локальные фото, календарь и офлайн. Apple Health, Watch и облачная синхронизация не подключены.','muted'),
   B('Полностью сбросить данные',async()=>{
    if(prompt('Это удалит дневники, локальные фото и настройки. Сначала скачай копии. Для подтверждения введи УДАЛИТЬ:')!=='УДАЛИТЬ')return;
    try{if('indexedDB'in window)await pictureTask('readwrite',s=>s.clear());for(const k of ['fitai_v1','fitai_v1_pre_restore','fitai_v1_pre_migration','fitai_backup_meta'])localStorage.removeItem(k);location.reload()}
